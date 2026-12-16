@@ -188,10 +188,11 @@ class files_actions extends base {
     private function areas(array $p, caller $c): array {
         global $DB;
         $context = self::context((int) $p['contextid']);
-        $rows = $DB->get_records_sql("SELECT component || '/' || filearea || '/' || itemid AS k, component, filearea, itemid,
-                                             COUNT(1) AS n, SUM(filesize) AS bytes
-                                        FROM {files} WHERE contextid = ? AND filename <> '.'
-                                    GROUP BY component, filearea, itemid", [$context->id]);
+        // A recordset: the grouped rows have no unique first column.
+        $rows = $DB->get_recordset_sql("SELECT component, filearea, itemid, COUNT(1) AS n, SUM(filesize) AS bytes
+                                          FROM {files} WHERE contextid = ? AND filename <> '.'
+                                      GROUP BY component, filearea, itemid
+                                      ORDER BY component, filearea, itemid", [$context->id]);
         $out = [];
         foreach ($rows as $r) {
             if (
@@ -202,6 +203,7 @@ class files_actions extends base {
                     'files' => (int) $r->n, 'bytes' => (int) $r->bytes];
             }
         }
+        $rows->close();
         return ['contextid' => (int) $context->id, 'context' => $context->get_context_name(false, true), 'areas' => $out];
     }
 

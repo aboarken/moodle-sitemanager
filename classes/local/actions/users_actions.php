@@ -310,7 +310,7 @@ class users_actions extends base {
         }
         $user = (object) ($data + ['confirmed' => 1, 'mnethostid' => $CFG->mnet_localhost_id]);
         $sendmail = !isset($data['password']);
-        $id = user_create_user($user, !$sendmail);
+        $id = \local_sitemanager\local\compat::create_user($user, !$sendmail);
         backups::created($c, 'user', (int) $id);
         if ($sendmail) {
             setnew_password_and_mail(\core_user::get_user($id));
@@ -342,7 +342,7 @@ class users_actions extends base {
         }
         backups::record($c, 'user', $id);
         $record = (object) (['id' => $id] + $data);
-        user_update_user($record, isset($data['password']));
+        \local_sitemanager\local\compat::update_user($record, isset($data['password']));
         if (!empty($data['suspended'])) {
             \core\session\manager::kill_user_sessions($id);
         }

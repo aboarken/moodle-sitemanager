@@ -144,7 +144,7 @@ class admin_support {
         assign_capability('local/sitemanager:use', CAP_ALLOW, $role->id, $system->id, true);
         $user = $state['user'];
         if (!$user) {
-            $userid = user_create_user((object) [
+            $userid = compat::create_user((object) [
                 'username' => self::USERNAME,
                 'auth' => 'webservice',
                 'firstname' => get_string('assistant_firstname', 'local_sitemanager'),

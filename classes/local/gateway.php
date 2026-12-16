@@ -400,7 +400,8 @@ class gateway {
      */
     public static function mask_paths(string $text): string {
         global $CFG;
-        return str_replace([$CFG->dataroot, $CFG->dirroot], ['[dataroot]', '[dirroot]'], $text);
+        $text = str_replace([$CFG->dataroot, $CFG->dirroot], ['[dataroot]', '[dirroot]'], $text);
+        return empty($CFG->root) ? $text : str_replace($CFG->root, '[root]', $text);
     }
 
     /**

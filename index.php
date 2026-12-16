@@ -180,7 +180,7 @@ if (!$recent['items']) {
         get_string('log_result', 'local_sitemanager')];
     foreach ($recent['items'] as $r) {
         $table->data[] = [ui::date(strtotime($r['time'])), s($r['username']), s($r['action']), s($r['target']),
-            s($r['result'] . ' ' . $r['status'])];
+            s(get_string('result_' . $r['result'], 'local_sitemanager') . ' ' . $r['status'])];
     }
     echo html_writer::table($table);
     echo html_writer::link(new moodle_url('/local/sitemanager/logs.php'), get_string('page_logs', 'local_sitemanager'));

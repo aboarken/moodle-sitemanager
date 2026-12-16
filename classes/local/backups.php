@@ -266,7 +266,7 @@ class backups {
                 return;
             case 'course_modules':
                 require_once($CFG->dirroot . '/course/lib.php');
-                course_delete_module($id);
+                compat::delete_cm((int) $DB->get_field('course_modules', 'course', ['id' => $id]), $id);
                 return;
             case 'course_sections':
                 require_once($CFG->dirroot . '/course/lib.php');

@@ -507,8 +507,7 @@ class content_actions extends base {
         if ((int) $cm->section !== (int) $section->id) {
             backups::record($c, 'course_sections', (int) $section->id);
         }
-        // The record with the module name, as Moodle 5.0 and later need it.
-        moveto_module(get_coursemodule_from_id('', $cm->id, 0, false, MUST_EXIST), $section, $before);
+        \local_sitemanager\local\compat::move_cm($course, (int) $cm->id, $section, $before ? (int) $before->id : null);
         return self::export_cm(get_fast_modinfo($course->id, -1)->get_cm($cm->id));
     }
 
@@ -525,7 +524,7 @@ class content_actions extends base {
         if ($c->dryrun) {
             return self::preview($c, ['action' => 'delete activity', 'activity' => $info, 'undo' => 'not possible']);
         }
-        course_delete_module($cmid);
+        \local_sitemanager\local\compat::delete_cm((int) $cm->course, $cmid);
         return ['deleted' => $info];
     }
 }

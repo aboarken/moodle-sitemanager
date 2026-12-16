@@ -159,12 +159,14 @@ class cli_actions extends base {
         if ($php === null) {
             throw api_exception::make(409, 'no_php_cli');
         }
-        $command = array_merge([$php, $CFG->dirroot . '/' . $file], $args);
+        // From Moodle 5.1 the command-line scripts are beside the public folder, in $CFG->root.
+        $root = $CFG->root ?? $CFG->dirroot;
+        $command = array_merge([$php, $root . '/' . $file], $args);
         if ($c->dryrun) {
             return self::preview($c, ['script' => $key, 'command' => 'php ' . $file . ' ' . implode(' ', $args)]);
         }
         $pipes = [];
-        $process = proc_open($command, [0 => ['pipe', 'r'], 1 => ['pipe', 'w'], 2 => ['pipe', 'w']], $pipes, $CFG->dirroot);
+        $process = proc_open($command, [0 => ['pipe', 'r'], 1 => ['pipe', 'w'], 2 => ['pipe', 'w']], $pipes, $root);
         if (!is_resource($process)) {
             throw api_exception::make(500, 'server_error', 'proc_open failed');
         }

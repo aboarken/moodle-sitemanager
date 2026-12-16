@@ -10,6 +10,7 @@ cohorts, settings pages, tables, plugin types…), and chooses which changes wai
 account, set up with one click, whose token opens Site Manager and nothing else. Risky permissions are off after
 installation, and the whole API is off until the administrator turns on the master switch.
 
+* [Screenshots](#screenshots)
 * [Requirements](#requirements)
 * [Install](#install)
 * [Quick start](#quick-start)
@@ -20,13 +21,31 @@ installation, and the whole API is off until the administrator turns on the mast
 * [Emergency stop](#emergency-stop)
 * [Uninstall](#uninstall)
 * [Development](#development)
-* [Security note](SECURITY.md) · [Changelog](CHANGELOG.md) · [Licence](#licence)
+* [Security note](SECURITY.md) · [Changelog](CHANGELOG.md) · [Licence](#licence) ·
+  [Report a bug or ask a question](https://github.com/aboarken/moodle-sitemanager/issues)
+
+## Screenshots
+
+| Dashboard | Permissions per role |
+|---|---|
+| ![Dashboard: master switch, emergency stop, who has access, recent activity](docs/screenshots/dashboard.png) | ![Permissions: Off, Read, Write or Modify per role, limits and approval](docs/screenshots/permissions.png) |
+| **Connect** | **Activity log** |
+| ![Connect: one-click AI assistant account and client instructions](docs/screenshots/connect.png) | ![Activity log with Undo and CSV export](docs/screenshots/activity-log.png) |
 
 ## Requirements
 
-* Moodle **4.5 (LTS)** or **5.0** (5.1 and later are not tested yet)
-* PHP 8.1 or newer (whatever your Moodle version needs)
-* Any database Moodle supports (PostgreSQL, MySQL, MariaDB, SQL Server…): Site Manager only uses Moodle's database layer
+* Moodle **4.5 (LTS)** up to the latest release, **5.3**: 4.5, 5.0, 5.1, 5.2 and 5.3
+* PHP **8.1 to 8.4**, as far as your Moodle version supports it:
+
+  | Moodle | PHP |
+  |---|---|
+  | 4.5 | 8.1, 8.2, 8.3 |
+  | 5.0, 5.1 | 8.2, 8.3, 8.4 |
+  | 5.2, 5.3 | 8.3, 8.4 |
+
+* PostgreSQL, MySQL or MariaDB (any database Moodle supports): Site Manager only uses Moodle's database layer, with no
+  database-specific SQL
+* No other plugin, and no Composer or other tool to run after installing
 * **HTTPS** for the API (Site Manager refuses plain HTTP requests)
 * For the *Command-line scripts* permission only: *Path to PHP CLI* set in *Site administration › Server › System paths*
 
@@ -35,20 +54,28 @@ What was tested (version 1.0.0):
 | | How it was tested |
 |---|---|
 | Moodle 4.5 (4.5.17+), PostgreSQL 16, PHP 8.3 | The 30 PHPUnit tests; every tool through the MCP server and the REST API on a real site (a smoke test that creates, changes, undoes and deletes categories, courses, sections, activities, users, enrolments, groups, cohorts, role assignments, settings, plugin states, tasks, records and files); the admin screens and their forms; the default approval flow. |
-| Moodle 5.0, PostgreSQL 16, PHP 8.3 | The same smoke test through the MCP server and the REST API, and the admin screens with developer debugging on. |
+| Moodle 5.0, PostgreSQL 16, PHP 8.3 | The same smoke test, and the admin screens with full developer debugging on. |
+| Moodle 5.3 (5.3.2+, the new `public/` folder layout), PostgreSQL 17, PHP 8.3 | The same smoke test (including the command-line scripts), and the admin screens with full developer debugging on: no notices, no warnings, no deprecations. |
+| Moodle 4.5 to 5.3 on PHP 8.1 to 8.4, PostgreSQL 17, MariaDB 11.4 and MySQL 8.4 | The GitHub workflow (`moodle-plugin-ci`): PHP lint, code checker, PHPDoc, validation, upgrade savepoints, PHPUnit, in 10 combinations that cover every Moodle version with its lowest and highest PHP and the three database families. |
 | Code style | Moodle's code checker (`moodle-extra` standard): no errors, no warnings. |
-| MySQL, MariaDB, other PHP versions | Not run here; the GitHub workflow runs the tests on MariaDB and on PHP 8.1. |
+
+Where Moodle changed an API between 4.5 and 5.3 (creating and updating users, moving and deleting activities), Site
+Manager uses the newest API when it exists and the older one otherwise (`classes/local/compat.php`).
 
 ## Install
 
-The plugin goes in the folder `local/sitemanager` of your Moodle:
+The easiest way: download `local_sitemanager-x.y.z.zip` from the
+[Releases page](https://github.com/aboarken/moodle-sitemanager/releases) and upload it in *Site administration › Plugins ›
+Install plugins*. Then visit *Site administration › Notifications* to finish the installation.
+
+Or put the code in the folder `local/sitemanager` of your Moodle (`public/local/sitemanager` on Moodle 5.1 and later):
 
 ```bash
-git clone https://github.com/aboarken/moodle-sitemanager.git local/sitemanager
+git clone https://github.com/aboarken/moodle-sitemanager.git local/sitemanager          # Moodle 4.5 and 5.0
+git clone https://github.com/aboarken/moodle-sitemanager.git public/local/sitemanager   # Moodle 5.1 and later
 ```
 
-or download `local_sitemanager-x.y.z.zip` from the [Releases page](https://github.com/aboarken/moodle-sitemanager/releases)
-and upload it in *Site administration › Plugins › Install plugins*. Then visit *Site administration › Notifications* to finish the installation.
+and visit *Site administration › Notifications*.
 
 It installs:
 
@@ -344,7 +371,8 @@ permissions, what they are limited to, which changes need approval and the list 
 Two ways to switch everything off immediately:
 
 * the red **Stop now** button on the Site Manager dashboard;
-* a file named **`sitemanager.stop`** in the Moodle folder (next to `config.php`) or in the data folder (`$CFG->dataroot`).
+* a file named **`sitemanager.stop`** in the Moodle folder (next to `config.php`; on Moodle 5.1 and later also accepted
+  in the `public` folder) or in the data folder (`$CFG->dataroot`).
 
 The file works even when you cannot log in: create it with an FTP/SFTP program or your hosting's file manager. From the
 next request on, every API and MCP call answers `403 emergency_stop` (and the site administrators get a notification if
@@ -389,7 +417,8 @@ php local/sitemanager/cli/reference.php > local/sitemanager/docs/REFERENCE.md
 ```
 
 The GitHub workflow runs [moodle-plugin-ci](https://moodlehq.github.io/moodle-plugin-ci/) (PHP lint, code checker,
-PHPDoc, validation, upgrade savepoints, Mustache, Grunt, PHPUnit) on Moodle 4.5 and 5.0 with PostgreSQL and MariaDB.
+PHPDoc, validation, upgrade savepoints, Mustache, Grunt, PHPUnit) on every supported Moodle version (4.5 to 5.3) with PHP 8.1
+to 8.4 and PostgreSQL, MariaDB and MySQL.
 
 **Releasing:** set the new `$plugin->version` and `$plugin->release` in `version.php`, add a `CHANGELOG.md` section
 `## x.y.z (date)` (and an upgrade step in `db/upgrade.php` if the database changes), and merge it into `main`. The

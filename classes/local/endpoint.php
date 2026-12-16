@@ -91,9 +91,10 @@ class endpoint {
      */
     public static function rest(): void {
         $method = strtoupper($_SERVER['REQUEST_METHOD'] ?? 'GET');
-        $path = trim((string) ($_SERVER['PATH_INFO'] ?? ''), '/');
-        if ($path === '' && isset($_GET['route'])) {
-            $path = trim((string) $_GET['route'], '/');
+        // The path after api.php (slash arguments), or ?route= where the server does not pass it.
+        $path = trim((string) get_file_argument(), '/');
+        if ($path === '') {
+            $path = trim(optional_param('route', '', PARAM_PATH), '/');
         }
         $gateway = new gateway();
         $caller = self::anonymous('rest');
@@ -110,6 +111,8 @@ class endpoint {
             }
             [$def, $vars] = $route;
             $name = $def->name;
+            // Every parameter is checked against the action's schema by the gateway (types, enums, unknown names),
+            // as Moodle's own REST server takes the parameters of a web service function.
             $params = $_GET;
             unset($params['route']);
             if (in_array($method, ['POST', 'PUT', 'PATCH', 'DELETE'], true)) {

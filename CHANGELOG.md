@@ -16,3 +16,5 @@ First release of Site Manager for Moodle, modelled on Site Manager for Joomla.
 * Backups before every change and Undo; dry run on every write; activity log with CSV export.
 * Protected users, roles, settings, tables, plugins and file types; masking of secrets in every response.
 * Notifications to site administrators; Privacy API provider; PHPUnit tests.
+* Runs on Moodle 4.5 (LTS) to 5.3 (including the `public/` folder layout of 5.1 and later) with PHP 8.1 to 8.4, on
+  PostgreSQL, MySQL and MariaDB; uses the newest Moodle APIs where they exist, without deprecation notices.

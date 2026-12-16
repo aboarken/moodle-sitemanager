@@ -33,11 +33,4 @@ $capabilities = [
         'contextlevel' => CONTEXT_SYSTEM,
         'archetypes' => [],
     ],
-    // See the Site Manager dashboard and the activity log.
-    'local/sitemanager:view' => [
-        'riskbitmask' => RISK_PERSONAL,
-        'captype' => 'read',
-        'contextlevel' => CONTEXT_SYSTEM,
-        'archetypes' => [],
-    ],
 ];

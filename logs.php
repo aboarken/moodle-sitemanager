@@ -128,11 +128,14 @@ echo html_writer::start_tag('form', ['method' => 'get', 'action' => $url->out_om
 $features = ['' => get_string('all')] + array_combine(\local_sitemanager\local\features::keys(), array_map(
     fn($f) => get_string('feature_' . $f, 'local_sitemanager'),
     \local_sitemanager\local\features::keys()
-)) + ['system' => 'system'];
+)) + ['system' => get_string('feature_system', 'local_sitemanager')];
 echo html_writer::select($features, 'feature', $filters['feature'] ?? '', false, ['class' => 'form-select w-auto',
     'aria-label' => get_string('permission', 'local_sitemanager')]);
-echo html_writer::select(['' => get_string('all'), 'ok' => 'ok', 'dry_run' => 'dry_run', 'confirm' => 'confirm',
-    'refused' => 'refused', 'error' => 'error'], 'result', $filters['result'] ?? '', false, ['class' => 'form-select w-auto',
+$results = ['' => get_string('all')];
+foreach (['ok', 'dry_run', 'confirm', 'refused', 'error'] as $res) {
+    $results[$res] = get_string('result_' . $res, 'local_sitemanager');
+}
+echo html_writer::select($results, 'result', $filters['result'] ?? '', false, ['class' => 'form-select w-auto',
     'aria-label' => get_string('log_result', 'local_sitemanager')]);
 echo html_writer::tag('button', get_string('filter'), ['type' => 'submit', 'class' => 'btn btn-secondary']);
 echo html_writer::link(
@@ -144,7 +147,8 @@ echo html_writer::end_tag('form');
 
 $result = activity_log::query(array_filter($filters), $perpage, $page * $perpage);
 $table = new html_table();
-$table->head = ['#', get_string('time'), get_string('user'), 'IP', get_string('action'),
+$table->head = [get_string('log_id', 'local_sitemanager'), get_string('time'), get_string('user'),
+    get_string('log_ip', 'local_sitemanager'), get_string('action'),
     get_string('log_target', 'local_sitemanager'),
     get_string('log_result', 'local_sitemanager'), get_string('backup', 'local_sitemanager')];
 foreach ($result['items'] as $r) {
@@ -156,7 +160,10 @@ foreach ($result['items'] as $r) {
         s($r['ip']),
         s($r['action']) . ' ' . html_writer::span(s($r['transport']), 'small text-muted'),
         s($r['target']),
-        ui::badge($r['result'] . ' ' . $r['status'], $kind[$r['result']] ?? 'secondary')
+        ui::badge(
+            get_string('result_' . $r['result'], 'local_sitemanager') . ' ' . $r['status'],
+            $kind[$r['result']] ?? 'secondary'
+        )
             . ($r['error'] !== '' ? html_writer::div(s(shorten_text($r['error'], 160)), 'small text-muted') : ''),
         $r['backups'] ? html_writer::link(new moodle_url($url, ['id' => $r['id']]), get_string('undo', 'local_sitemanager')) : '',
     ];

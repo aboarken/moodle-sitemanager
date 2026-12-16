@@ -126,7 +126,12 @@ class state {
      */
     public static function stop_file_paths(): array {
         global $CFG;
-        return [$CFG->dirroot . '/' . self::STOP_FILE, $CFG->dataroot . '/' . self::STOP_FILE];
+        // From Moodle 5.1 config.php is beside the public folder ($CFG->root), not in it.
+        $paths = [$CFG->dirroot . '/' . self::STOP_FILE, $CFG->dataroot . '/' . self::STOP_FILE];
+        if (!empty($CFG->root) && $CFG->root !== $CFG->dirroot) {
+            $paths[] = $CFG->root . '/' . self::STOP_FILE;
+        }
+        return $paths;
     }
 
     /**
