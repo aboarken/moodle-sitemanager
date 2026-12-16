@@ -1,6 +1,6 @@
 # Changelog
 
-## 1.0.0 (2026-12-16)
+## 1.1.1 (2026-12-16)
 
 First release of Site Manager for Moodle, modelled on Site Manager for Joomla.
 

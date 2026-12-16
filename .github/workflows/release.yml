@@ -82,5 +82,5 @@ jobs:
         run: |
           gh release create "${{ steps.version.outputs.tag }}" "$ZIP" "$ZIP.sha256" \
             --target "${{ github.sha }}" \
-            --title "Site Manager for Moodle ${{ steps.version.outputs.release }}" \
+            --title "local_sitemanager-${{ steps.version.outputs.release }}" \
             --notes-file notes.md
