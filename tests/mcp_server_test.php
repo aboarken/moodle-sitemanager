@@ -30,8 +30,8 @@ require_once(__DIR__ . '/generator_trait.php');
  * @package    local_sitemanager
  * @copyright  2026 Site Manager contributors
  * @license    https://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
- * @covers     \local_sitemanager\local\mcp\server
  */
+#[\PHPUnit\Framework\Attributes\CoversClass(\local_sitemanager\local\mcp\server::class)]
 final class mcp_server_test extends \advanced_testcase {
     use generator_trait;
 

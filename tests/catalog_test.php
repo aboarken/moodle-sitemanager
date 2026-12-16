@@ -28,9 +28,9 @@ use local_sitemanager\local\permissions;
  * @package    local_sitemanager
  * @copyright  2026 Site Manager contributors
  * @license    https://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
- * @covers     \local_sitemanager\local\catalog
- * @covers     \local_sitemanager\local\permissions
  */
+#[\PHPUnit\Framework\Attributes\CoversClass(\local_sitemanager\local\catalog::class)]
+#[\PHPUnit\Framework\Attributes\CoversClass(\local_sitemanager\local\permissions::class)]
 final class catalog_test extends \advanced_testcase {
     public function test_every_action_is_well_formed(): void {
         $this->resetAfterTest();

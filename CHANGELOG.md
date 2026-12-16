@@ -1,5 +1,12 @@
 # Changelog
 
+## 1.0.1 (2026-12-16)
+
+* Tests: declare what each test covers with PHPUnit's `#[CoversClass]` attribute instead of the `@covers` doc-comment
+  tag, which PHPUnit 11 deprecates. The PHPUnit run on Moodle 5.2 and 5.3 no longer reports deprecations; Moodle 4.5
+  (PHPUnit 9) is unchanged.
+* No change to the plugin's behaviour, database or settings.
+
 ## 1.0.0 (2026-12-16)
 
 First release of Site Manager for Moodle, modelled on Site Manager for Joomla.
