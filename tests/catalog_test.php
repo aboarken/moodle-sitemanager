@@ -22,6 +22,8 @@ use local_sitemanager\local\features;
 use local_sitemanager\local\gateway;
 use local_sitemanager\local\permissions;
 
+#[\PHPUnit\Framework\Attributes\CoversClass(\local_sitemanager\local\catalog::class)]
+#[\PHPUnit\Framework\Attributes\CoversClass(\local_sitemanager\local\permissions::class)]
 /**
  * Tests of the catalog of actions, the REST routes and the permissions per role.
  *

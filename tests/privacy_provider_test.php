@@ -23,6 +23,7 @@ use core_privacy\local\request\writer;
 use local_sitemanager\local\activity_log;
 use local_sitemanager\privacy\provider;
 
+#[\PHPUnit\Framework\Attributes\CoversClass(\local_sitemanager\privacy\provider::class)]
 /**
  * Tests of the privacy provider.
  *

@@ -24,6 +24,7 @@ defined('MOODLE_INTERNAL') || die();
 
 require_once(__DIR__ . '/generator_trait.php');
 
+#[\PHPUnit\Framework\Attributes\CoversClass(\local_sitemanager\local\mcp\server::class)]
 /**
  * Tests of the MCP server.
  *

@@ -26,6 +26,7 @@ defined('MOODLE_INTERNAL') || die();
 
 require_once(__DIR__ . '/generator_trait.php');
 
+#[\PHPUnit\Framework\Attributes\CoversClass(\local_sitemanager\local\gateway::class)]
 /**
  * Tests of the gateway: the checks every request goes through.
  *

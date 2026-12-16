@@ -49,7 +49,7 @@ installation, and the whole API is off until the administrator turns on the mast
 * **HTTPS** for the API (Site Manager refuses plain HTTP requests)
 * For the *Command-line scripts* permission only: *Path to PHP CLI* set in *Site administration › Server › System paths*
 
-What was tested (version 1.0.0):
+What was tested (version 1.0.1):
 
 | | How it was tested |
 |---|---|
