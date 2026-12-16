@@ -26,14 +26,15 @@ defined('MOODLE_INTERNAL') || die();
 
 require_once(__DIR__ . '/generator_trait.php');
 
+#[\PHPUnit\Framework\Attributes\CoversClass(\local_sitemanager\local\gateway::class)]
 /**
  * Tests of the gateway: the checks every request goes through.
  *
  * @package    local_sitemanager
  * @copyright  2026 Site Manager contributors
  * @license    https://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
+ * @covers     \local_sitemanager\local\gateway
  */
-#[\PHPUnit\Framework\Attributes\CoversClass(\local_sitemanager\local\gateway::class)]
 final class gateway_test extends \advanced_testcase {
     use generator_trait;
 

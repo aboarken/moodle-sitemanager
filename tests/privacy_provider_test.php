@@ -23,14 +23,15 @@ use core_privacy\local\request\writer;
 use local_sitemanager\local\activity_log;
 use local_sitemanager\privacy\provider;
 
+#[\PHPUnit\Framework\Attributes\CoversClass(\local_sitemanager\privacy\provider::class)]
 /**
  * Tests of the privacy provider.
  *
  * @package    local_sitemanager
  * @copyright  2026 Site Manager contributors
  * @license    https://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
+ * @covers     \local_sitemanager\privacy\provider
  */
-#[\PHPUnit\Framework\Attributes\CoversClass(\local_sitemanager\privacy\provider::class)]
 final class privacy_provider_test extends \core_privacy\tests\provider_testcase {
     public function test_export_and_delete(): void {
         global $DB;

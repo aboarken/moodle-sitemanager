@@ -2,9 +2,10 @@
 
 ## 1.0.1 (2026-12-16)
 
-* Tests: declare what each test covers with PHPUnit's `#[CoversClass]` attribute instead of the `@covers` doc-comment
-  tag, which PHPUnit 11 deprecates. The PHPUnit run on Moodle 5.2 and 5.3 no longer reports deprecations; Moodle 4.5
-  (PHPUnit 9) is unchanged.
+* Tests: declare what each test covers with PHPUnit's `#[CoversClass]` attribute, which PHPUnit 11 (Moodle 5.2 and 5.3)
+  reads instead of the deprecated `@covers` doc-comment tag, so the PHPUnit run no longer reports deprecations. The
+  `@covers` tag stays for PHPUnit 9 (Moodle 4.5) and Moodle's code checker on 4.5; PHPUnit 11 ignores it when the
+  attribute is present.
 * No change to the plugin's behaviour, database or settings.
 
 ## 1.0.0 (2026-12-16)
