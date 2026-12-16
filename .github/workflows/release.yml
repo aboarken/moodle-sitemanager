@@ -1,0 +1,86 @@
+name: Release
+
+# Publishes a GitHub release when a new version reaches main: the version comes from version.php
+# ($plugin->release), the notes from its CHANGELOG.md section. A version that already has a release is left alone.
+on:
+  push:
+    branches: [main]
+    paths: [version.php]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: release
+  cancel-in-progress: false
+
+jobs:
+  release:
+    runs-on: ubuntu-24.04
+    steps:
+      - name: Check out repository code
+        uses: actions/checkout@v4
+
+      - name: Read the version
+        id: version
+        run: |
+          release=$(php -r 'define("MOODLE_INTERNAL", 1); define("MATURITY_STABLE", 200); $plugin = new stdClass(); include "version.php"; echo $plugin->release;')
+          version=$(php -r 'define("MOODLE_INTERNAL", 1); define("MATURITY_STABLE", 200); $plugin = new stdClass(); include "version.php"; echo $plugin->version;')
+          if ! [[ "$release" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
+            echo "::error::\$plugin->release in version.php must be x.y.z, found '$release'"
+            exit 1
+          fi
+          echo "release=$release" >> "$GITHUB_OUTPUT"
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+          echo "tag=v$release" >> "$GITHUB_OUTPUT"
+
+      - name: Stop if this version is already released
+        id: exists
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          if gh release view "${{ steps.version.outputs.tag }}" > /dev/null 2>&1; then
+            echo "Release ${{ steps.version.outputs.tag }} already exists: nothing to do."
+            echo "exists=1" >> "$GITHUB_OUTPUT"
+          else
+            echo "exists=0" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Release notes from CHANGELOG.md
+        if: steps.exists.outputs.exists == '0'
+        run: |
+          awk -v v="${{ steps.version.outputs.release }}" '
+            $0 ~ "^## " v "( |$)" { found = 1; next }
+            found && /^## / { exit }
+            found { print }
+          ' CHANGELOG.md > notes.md
+          if ! grep -q '[^[:space:]]' notes.md; then
+            echo "::error::CHANGELOG.md has no section '## ${{ steps.version.outputs.release }}'"
+            exit 1
+          fi
+          printf '\n**Moodle version:** %s · **Install:** unzip into `local/` (the folder is `sitemanager`) or upload the zip in Site administration › Plugins › Install plugins.\n' \
+            "${{ steps.version.outputs.version }}" >> notes.md
+
+      - name: Build the plugin zip
+        if: steps.exists.outputs.exists == '0'
+        run: |
+          zip="local_sitemanager-${{ steps.version.outputs.release }}.zip"
+          mkdir -p build/sitemanager
+          git archive HEAD | tar -x -C build/sitemanager
+          rm -rf build/sitemanager/.github
+          (cd build && zip -qr "../$zip" sitemanager)
+          sha256sum "$zip" > "$zip.sha256"
+          unzip -l "$zip" | tail -1
+          cat "$zip.sha256"
+          echo "ZIP=$zip" >> "$GITHUB_ENV"
+
+      - name: Publish the release
+        if: steps.exists.outputs.exists == '0'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release create "${{ steps.version.outputs.tag }}" "$ZIP" "$ZIP.sha256" \
+            --target "${{ github.sha }}" \
+            --title "Site Manager for Moodle ${{ steps.version.outputs.release }}" \
+            --notes-file notes.md

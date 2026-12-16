@@ -47,8 +47,8 @@ The plugin goes in the folder `local/sitemanager` of your Moodle:
 git clone https://github.com/aboarken/moodle-sitemanager.git local/sitemanager
 ```
 
-or upload a zip of this repository in *Site administration › Plugins › Install plugins* (the folder inside the zip must
-be named `sitemanager`). Then visit *Site administration › Notifications* to finish the installation.
+or download `local_sitemanager-x.y.z.zip` from the [Releases page](https://github.com/aboarken/moodle-sitemanager/releases)
+and upload it in *Site administration › Plugins › Install plugins*. Then visit *Site administration › Notifications* to finish the installation.
 
 It installs:
 
@@ -390,6 +390,12 @@ php local/sitemanager/cli/reference.php > local/sitemanager/docs/REFERENCE.md
 
 The GitHub workflow runs [moodle-plugin-ci](https://moodlehq.github.io/moodle-plugin-ci/) (PHP lint, code checker,
 PHPDoc, validation, upgrade savepoints, Mustache, Grunt, PHPUnit) on Moodle 4.5 and 5.0 with PostgreSQL and MariaDB.
+
+**Releasing:** set the new `$plugin->version` and `$plugin->release` in `version.php`, add a `CHANGELOG.md` section
+`## x.y.z (date)` (and an upgrade step in `db/upgrade.php` if the database changes), and merge it into `main`. The
+*Release* workflow then builds `local_sitemanager-x.y.z.zip` (the folder inside is `sitemanager`) with its SHA-256
+checksum, creates the tag `vx.y.z` and publishes the GitHub release with the changelog section as notes. A version that
+already has a release is left alone; the workflow can also be started by hand (*Actions › Release › Run workflow*).
 
 To add an action, add it to the provider of its permission (`classes/local/actions/*_actions.php`). It becomes a REST
 route and an MCP tool automatically, and goes through the gateway like every other action.
