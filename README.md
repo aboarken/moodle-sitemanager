@@ -35,13 +35,16 @@ installation, and the whole API is off until the administrator turns on the mast
 ## Requirements
 
 * Moodle **4.5 (LTS)** up to the latest release, **5.3**: 4.5, 5.0, 5.1, 5.2 and 5.3
-* PHP **8.1 to 8.4**, as far as your Moodle version supports it:
+* PHP **8.1 to 8.6**. The plugin's own code runs on all of them; which one you can use is decided by your Moodle
+  version:
 
-  | Moodle | PHP |
-  |---|---|
-  | 4.5 | 8.1, 8.2, 8.3 |
-  | 5.0, 5.1 | 8.2, 8.3, 8.4 |
-  | 5.2, 5.3 | 8.3, 8.4 |
+  | Moodle | PHP that Moodle supports | Newer PHP, tested with the plugin |
+  |---|---|---|
+  | 4.5 | 8.1, 8.2, 8.3 | |
+  | 5.0, 5.1 | 8.2, 8.3, 8.4 | |
+  | 5.2, 5.3 | 8.3, 8.4 | 8.5: everything passes, no notices. 8.6: the plugin works and logs nothing, but Moodle's own code raises PHP 8.6 deprecations and, with developer debugging on, its pages stop on them |
+
+  On PHP 8.6, wait for a Moodle release that supports it before you use it in production; Site Manager is ready for it.
 
 * PostgreSQL, MySQL or MariaDB (any database Moodle supports): Site Manager only uses Moodle's database layer, with no
   database-specific SQL
@@ -49,7 +52,7 @@ installation, and the whole API is off until the administrator turns on the mast
 * **HTTPS** for the API (Site Manager refuses plain HTTP requests)
 * For the *Command-line scripts* permission only: *Path to PHP CLI* set in *Site administration › Server › System paths*
 
-What was tested (version 1.1.0):
+What was tested (version 1.1.1):
 
 | | How it was tested |
 |---|---|
@@ -57,6 +60,7 @@ What was tested (version 1.1.0):
 | Moodle 5.0, PostgreSQL 16, PHP 8.3 | The same smoke test, and the admin screens with full developer debugging on. |
 | Moodle 5.3 (5.3.2+, the new `public/` folder layout), PostgreSQL 17, PHP 8.3 | The same smoke test (including the command-line scripts), and the admin screens with full developer debugging on: no notices, no warnings, no deprecations. |
 | Moodle 4.5 to 5.3 on PHP 8.1 to 8.4, PostgreSQL 17, MariaDB 11.4 and MySQL 8.4 | The GitHub workflow (`moodle-plugin-ci`): PHP lint, code checker, PHPDoc, validation, upgrade savepoints, PHPUnit, in 10 combinations that cover every Moodle version with its lowest and highest PHP and the three database families. |
+| PHP 8.5 (8.5.13) and 8.6 (8.6.0), Moodle 5.3, PostgreSQL 17 | Every file compiled with all errors and deprecations reported: clean. The 42 PHPUnit tests: pass on both (on 8.6 the only deprecations reported are in Moodle's own files). Every tool through the MCP server and the REST API, the attack tests of the 1.1.0 audit and the admin screens, with full error reporting logged: no message from the plugin's files on either version. In the GitHub workflow: every file is compiled on PHP 8.1 to 8.6 and must be free of deprecations; Moodle 5.3 on PHP 8.5 runs the full checks; Moodle 5.3 on PHP 8.6 runs as information only, until Moodle supports it. |
 | Code style | Moodle's code checker (`moodle-extra` standard): no errors, no warnings. |
 
 Where Moodle changed an API between 4.5 and 5.3 (creating and updating users, moving and deleting activities), Site
@@ -430,7 +434,8 @@ php local/sitemanager/cli/reference.php > local/sitemanager/docs/REFERENCE.md
 
 The GitHub workflow runs [moodle-plugin-ci](https://moodlehq.github.io/moodle-plugin-ci/) (PHP lint, code checker,
 PHPDoc, validation, upgrade savepoints, Mustache, Grunt, PHPUnit) on every supported Moodle version (4.5 to 5.3) with PHP 8.1
-to 8.4 and PostgreSQL, MariaDB and MySQL.
+to 8.5 and PostgreSQL, MariaDB and MySQL. A second job compiles every file on PHP 8.1 to 8.6 and fails on any error,
+warning or deprecation.
 
 **Releasing:** set the new `$plugin->version` and `$plugin->release` in `version.php`, add a `CHANGELOG.md` section
 `## x.y.z (date)` (and an upgrade step in `db/upgrade.php` if the database changes), and merge it into `main`. The

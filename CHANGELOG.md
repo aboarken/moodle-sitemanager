@@ -1,5 +1,15 @@
 # Changelog
 
+## 1.1.1 (2026-12-23)
+
+* PHP 8.5 and 8.6: tested and declared compatible. The plugin's code needed no change: every file compiles on PHP 8.1
+  to 8.6 without a deprecation, and the tests, every tool and the admin screens run on Moodle 5.3 with PHP 8.5 and 8.6
+  without a message from the plugin's files. Moodle 5.3 itself is not ready for PHP 8.6 (its own code raises
+  deprecations there).
+* The GitHub workflow now compiles every file on PHP 8.1 to 8.6 and fails on any deprecation, runs the full checks on
+  Moodle 5.3 with PHP 8.5, and runs Moodle 5.3 with PHP 8.6 as information only.
+* No change to the plugin's behaviour, database or settings.
+
 ## 1.1.0 (2026-12-23)
 
 Security release after an audit of 1.0.1 (code review and attack tests on a live Moodle 5.3 site). Upgrade if any of
