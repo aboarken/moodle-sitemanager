@@ -57,6 +57,8 @@ class caller {
     public string $target = '';
     /** @var int[] Backups made by the running call */
     public array $backupids = [];
+    /** @var string Permission the call is logged under, when it differs from the action's own (Undo) */
+    public string $logfeature = '';
 
     /**
      * Reset everything that belongs to one call.
@@ -69,6 +71,7 @@ class caller {
         $this->confirm = null;
         $this->target = '';
         $this->backupids = [];
+        $this->logfeature = '';
     }
 
     /**

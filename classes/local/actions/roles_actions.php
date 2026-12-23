@@ -235,7 +235,7 @@ class roles_actions extends base {
             $id = role_assign($roleid, $user->id, $ctx->id);
             backups::created($c, 'role_assignments', (int) $id);
         } else if (!$assign && $existing) {
-            backups::record($c, 'role_assignments', (int) $existing->id);
+            backups::deleted($c, 'role_assignments', (int) $existing->id);
             role_unassign($roleid, $user->id, $ctx->id);
         }
         return ['role' => $role->shortname, 'userid' => (int) $user->id, 'contextid' => (int) $ctx->id, 'assigned' => $assign,

@@ -156,7 +156,7 @@ if (!$overview['users']) {
         get_string('can_connect', 'local_sitemanager'), get_string('last_used', 'local_sitemanager')];
     foreach ($overview['users'] as $row) {
         $u = $row['user'];
-        $link = html_writer::link(new moodle_url('/local/sitemanager/permissions.php', ['check' => $u->username]), fullname($u)
+        $link = html_writer::link(new moodle_url('/local/sitemanager/permissions.php', ['check' => $u->username]), s(fullname($u))
             . ' (' . s($u->username) . ')');
         $connect = $row['canuse'] && $row['token'] ? ui::badge(get_string('yes'), 'success')
             : ui::badge(

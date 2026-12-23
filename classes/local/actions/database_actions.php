@@ -134,12 +134,12 @@ class database_actions extends base {
     /**
      * A table the caller may reach.
      *
-     * @param string $table
+     * @param string $table Normalised in place (lower case, trimmed), so every later use has the checked name
      * @param caller $c
      * @param int $level
      * @return array Columns
      */
-    private function table(string $table, caller $c, int $level): array {
+    private function table(string &$table, caller $c, int $level): array {
         global $DB;
         $table = strtolower(trim($table));
         if (!preg_match('/^[a-z][a-z0-9_]{0,60}$/', $table) || !$DB->get_manager()->table_exists($table)) {
@@ -193,6 +193,17 @@ class database_actions extends base {
             if (is_array($cond) && !array_is_list($cond)) {
                 $op = strtolower((string) ($cond['op'] ?? '='));
                 $value = $cond['value'] ?? null;
+            }
+            $numeric = in_array($columns[$col]->meta_type, ['I', 'R', 'N', 'F'], true);
+            if ($op === 'like' && $numeric) {
+                throw api_exception::make(400, 'invalid_parameter', (object) ['name' => $col, 'type' => 'text column for like']);
+            }
+            if ($numeric) {
+                foreach ((array) $value as $v) {
+                    if ($v !== null && !is_numeric($v)) {
+                        throw api_exception::make(400, 'invalid_parameter', (object) ['name' => $col, 'type' => 'number']);
+                    }
+                }
             }
             if (!in_array($op, self::OPERATORS, true)) {
                 throw api_exception::make(
@@ -354,6 +365,13 @@ class database_actions extends base {
             if (!is_scalar($v) && $v !== null) {
                 throw api_exception::make(400, 'invalid_parameter', (object) ['name' => $k, 'type' => 'scalar']);
             }
+            if ($v !== null && $v !== '' && in_array($columns[$k]->meta_type, ['I', 'R', 'N', 'F'], true) && !is_numeric($v)) {
+                throw api_exception::make(400, 'invalid_parameter', (object) ['name' => $k, 'type' => 'number']);
+            }
+        }
+        // A record can never name a protected role (for example an enrolment method that gives the manager role).
+        if (protected_list::row_names_protected_role($data)) {
+            throw api_exception::make(403, 'protected_role', implode(', ', array_keys($data)));
         }
         return $data;
     }
@@ -418,7 +436,7 @@ class database_actions extends base {
         if ($c->dryrun) {
             return self::preview($c, ['action' => 'delete', 'table' => $p['table'], 'record' => self::mask_row($row)]);
         }
-        backups::record($c, $p['table'], (int) $p['id']);
+        backups::deleted($c, $p['table'], (int) $p['id']);
         $DB->delete_records($p['table'], ['id' => (int) $p['id']]);
         return ['table' => $p['table'], 'deleted' => (int) $p['id']];
     }

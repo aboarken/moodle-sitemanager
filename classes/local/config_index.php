@@ -150,6 +150,17 @@ class config_index {
     }
 
     /**
+     * Whether a setting holds role ids: a role picker, or a choice between roles (default roles of enrolment
+     * methods, the front page role…).
+     *
+     * @param \admin_setting $s
+     * @return bool
+     */
+    public static function holds_roles(\admin_setting $s): bool {
+        return $s instanceof \admin_setting_pickroles || (bool) preg_match('/role/i', $s->name);
+    }
+
+    /**
      * Whether a setting can never be changed (protected list, or a path on the server).
      *
      * @param \admin_setting $s

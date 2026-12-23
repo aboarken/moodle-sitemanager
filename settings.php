@@ -95,6 +95,13 @@ if ($hassiteconfig) {
             PARAM_INT
         ));
 
+        $settings->add(new admin_setting_configcheckbox(
+            'local_sitemanager/unfilteredhtml',
+            new lang_string('unfilteredhtml', 'local_sitemanager'),
+            new lang_string('unfilteredhtml_desc', 'local_sitemanager'),
+            0
+        ));
+
         $settings->add(new admin_setting_heading(
             'local_sitemanager/h_protect',
             new lang_string('settings_protect', 'local_sitemanager'),

@@ -218,7 +218,10 @@ class cohorts_actions extends base {
      */
     private static function clean(array $data): array {
         global $DB;
-        $data = self::only($data, ['name', 'idnumber', 'description', 'visible', 'categoryid']);
+        $data = \local_sitemanager\local\html::clean_fields(
+            self::only($data, ['name', 'idnumber', 'description', 'visible', 'categoryid']),
+            ['description']
+        );
         if (isset($data['name'])) {
             $data['name'] = trim(clean_param($data['name'], PARAM_TEXT));
         }
@@ -320,6 +323,9 @@ class cohorts_actions extends base {
         $cohort = $this->cohort($id, $c, $add ? features::WRITE : features::MODIFY);
         if (!$DB->record_exists('user', ['id' => $userid, 'deleted' => 0])) {
             throw api_exception::make(404, 'not_found', 'user ' . $userid);
+        }
+        if (\local_sitemanager\local\protected_list::is_protected_user($userid, $c->userid)) {
+            throw api_exception::make(403, 'protected_user');
         }
         $member = $DB->record_exists('cohort_members', ['cohortid' => $id, 'userid' => $userid]);
         if ($c->dryrun) {

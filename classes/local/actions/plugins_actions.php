@@ -17,7 +17,6 @@
 namespace local_sitemanager\local\actions;
 
 use local_sitemanager\local\api_exception;
-use local_sitemanager\local\backups;
 use local_sitemanager\local\caller;
 use local_sitemanager\local\features;
 use local_sitemanager\local\protected_list;
@@ -68,11 +67,10 @@ class plugins_actions extends base {
                 true,
                 'POST',
                 'plugins/:component/enable',
-                'Enable a plugin (for plugin types that can be enabled and disabled).',
+                'Enable a plugin (for plugin types that can be enabled and disabled). To undo it, call plugins_disable.',
                 $component,
                 ['component'],
-                fn(array $p, caller $c) => $this->toggle($p['component'], true, $c),
-                ['undoable' => true]
+                fn(array $p, caller $c) => $this->toggle($p['component'], true, $c)
             ),
             self::act(
                 'plugins_disable',
@@ -80,11 +78,11 @@ class plugins_actions extends base {
                 true,
                 'POST',
                 'plugins/:component/disable',
-                'Disable a plugin.',
+                'Disable a plugin. To undo it, call plugins_enable.',
                 $component,
                 ['component'],
                 fn(array $p, caller $c) => $this->toggle($p['component'], false, $c),
-                ['undoable' => true, 'confirm' => true]
+                ['confirm' => true]
             ),
             self::act(
                 'plugins_uninstall',
@@ -194,35 +192,10 @@ class plugins_actions extends base {
         if ($c->dryrun) {
             return self::preview($c, ['component' => $info->component, 'enabled_before' => $was, 'enabled_after' => $enable]);
         }
-        // Moodle keeps the enabled state in settings: they are backed up so the change can be undone.
-        foreach (self::state_settings($info) as [$plugin, $name]) {
-            backups::config($c, $name, $plugin);
-        }
         $class::enable_plugin($info->name, $enable ? 1 : 0);
         \core_plugin_manager::reset_caches();
         $info = \core_plugin_manager::instance()->get_plugin_info($info->component);
         return ['component' => $info->component, 'enabled' => (bool) $info->is_enabled(), 'changed' => $was !== $enable];
-    }
-
-    /**
-     * The settings that hold whether a plugin is enabled.
-     *
-     * @param \core\plugininfo\base $info
-     * @return array[] [plugin, name] pairs
-     */
-    private static function state_settings(\core\plugininfo\base $info): array {
-        $out = [[$info->component, 'disabled'], [$info->component, 'enabled']];
-        $global = ['mod' => null, 'block' => null, 'filter' => null, 'enrol' => ['', 'enrol_plugins_enabled'],
-            'editor' => ['', 'texteditors'], 'qtype' => null, 'repository' => null, 'format' => null,
-            'media' => ['', 'media_plugins_sortorder'], 'tool' => null, 'qbehaviour' => ['question', 'disabledbehaviours'],
-            'dataformat' => ['', 'dataformat_plugins_sortorder'], 'availability' => null,
-            'fileconverter' => ['', 'converter_plugins_sortorder'],
-            'customfield' => null, 'contenttype' => null, 'h5plib' => ['', 'h5plibraryhandler'], 'search' => ['', 'searchengine'],
-            'cachelock' => null, 'tiny' => null, 'aiprovider' => null, 'aiplacement' => null];
-        if (!empty($global[$info->type])) {
-            $out[] = $global[$info->type];
-        }
-        return $out;
     }
 
     /**

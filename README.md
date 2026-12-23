@@ -49,11 +49,11 @@ installation, and the whole API is off until the administrator turns on the mast
 * **HTTPS** for the API (Site Manager refuses plain HTTP requests)
 * For the *Command-line scripts* permission only: *Path to PHP CLI* set in *Site administration › Server › System paths*
 
-What was tested (version 1.0.1):
+What was tested (version 1.1.0):
 
 | | How it was tested |
 |---|---|
-| Moodle 4.5 (4.5.17+), PostgreSQL 16, PHP 8.3 | The 30 PHPUnit tests; every tool through the MCP server and the REST API on a real site (a smoke test that creates, changes, undoes and deletes categories, courses, sections, activities, users, enrolments, groups, cohorts, role assignments, settings, plugin states, tasks, records and files); the admin screens and their forms; the default approval flow. |
+| Moodle 4.5 (4.5.17+), PostgreSQL 16, PHP 8.3 | The 42 PHPUnit tests; every tool through the MCP server and the REST API on a real site (a smoke test that creates, changes, undoes and deletes categories, courses, sections, activities, users, enrolments, groups, cohorts, role assignments, settings, plugin states, tasks, records and files); the admin screens and their forms; the default approval flow. |
 | Moodle 5.0, PostgreSQL 16, PHP 8.3 | The same smoke test, and the admin screens with full developer debugging on. |
 | Moodle 5.3 (5.3.2+, the new `public/` folder layout), PostgreSQL 17, PHP 8.3 | The same smoke test (including the command-line scripts), and the admin screens with full developer debugging on: no notices, no warnings, no deprecations. |
 | Moodle 4.5 to 5.3 on PHP 8.1 to 8.4, PostgreSQL 17, MariaDB 11.4 and MySQL 8.4 | The GitHub workflow (`moodle-plugin-ci`): PHP lint, code checker, PHPDoc, validation, upgrade savepoints, PHPUnit, in 10 combinations that cover every Moodle version with its lowest and highest PHP and the three database families. |
@@ -162,20 +162,28 @@ settings*, *Plugins*, *Database* and *Command-line scripts*, and to choose *No a
 * log in to Moodle with the account the setup button makes (it uses the *Web services* authentication, which has no
   password login), or call Moodle's own web service functions with its token;
 * change, suspend, delete or unenrol a site administrator, the guest, its own account, or an account with a protected
-  role, or give any of them a role;
+  role in any context (the system, a category or a course), or give any of them a role or put them in a cohort;
 * give or take a **protected role**: the manager archetype, the *AI Assistant* role, and every role that allows a
   capability such as `moodle/site:config`, `moodle/role:manage`, `moodle/role:override`, `moodle/user:create`,
   `moodle/user:update`, `moodle/user:delete`, `moodle/user:loginas` or `local/sitemanager:use`; or change a role's
-  definition;
-* read or change **protected settings**: the site administrators, sign-in (`auth`, registration, password policy, lockout,
-  MFA, OAuth 2), web services, the default roles, mail and proxy servers, cookies and HTTPS, the IP blocker, additional
-  HTML, debugging, paths to programs on the server (and every setting that points to a program, folder or file), the
-  settings of Site Manager itself, and any you add in the settings;
+  definition; or name such a role anywhere a role is chosen (a default-role setting, the role of an enrolment method);
+* read or change **protected settings**. Whole pages of Site administration are closed: site security, HTTP and HTTPS,
+  sign-in and authentication, user policies (default roles), outgoing and incoming mail, the IP blocker, sessions, system
+  paths, debugging, the proxy, policies and support contact, web services and the mobile app, notifications, enrolment
+  from other systems (external database, LDAP, flat file, IMS, LTI, payments), the MathJax script address, profiling,
+  cache stores and experimental settings. So are single settings elsewhere: the site administrators, additional HTML,
+  every setting that points to a program, folder or file on the server, the settings of Site Manager itself, and any
+  you add in the settings;
 * enable, disable or uninstall sign-in methods, MFA factors, web service protocols, antivirus or log stores, Site
   Manager, or a plugin that is part of Moodle (uninstall only);
 * reach **protected tables** with the Database permission: users, configuration, tokens, sessions, keys, roles and
-  capabilities, OAuth 2, MFA, payment accounts, tasks, Site Manager's own tables, and any you add; columns that hold
-  passwords, secrets, tokens or keys are masked;
+  capabilities, contexts, the index of stored files, the web service function registry and the lists of modules and
+  blocks (code Moodle loads by name), queues of serialized data, Moodle's own log, connections to other systems (OAuth 2,
+  MFA, LTI, MNet, repositories, portfolios, SMS and AI providers, payments), tasks, Site Manager's own tables, and any you
+  add; columns that hold passwords, secrets, tokens or keys are masked;
+* store scripts in the HTML it writes: descriptions, summaries and activity texts are cleaned (scripts, event handlers
+  and frames are taken out) unless you turn on *Allow unfiltered HTML* in the settings; links of URL activities must
+  be `http` or `https`;
 * write program files (PHP, scripts, executables, `.htaccess`) or SVG files with scripts through the Files permission;
   the Moodle code folder and the data folder are never reached directly;
 * change its own permissions, the master switch, the approvals, the activity log or the backups.
@@ -248,9 +256,13 @@ curl -X POST "$SM/log/42/restore" -H "Authorization: Bearer $TOKEN"
 ```
 
 What is backed up and can be undone: changes of courses, categories, sections, activities, cohorts, users, enrolments,
-group and cohort members, role assignments, settings, plugin states, scheduled tasks, maintenance mode and database
-records; undoing a creation deletes what was created. Deleting a course, category, section, activity, user, file or
-plugin cannot be undone.
+group and cohort members, role assignments, settings, scheduled tasks, maintenance mode and database records; undoing
+a creation deletes what was created. Deleting a course, category, section, activity, user, file or plugin cannot be
+undone, and a plugin is enabled or disabled again with the opposite tool.
+
+Undo is checked like a new change, at the time of the undo: it needs the permission of the change it undoes (also when
+it undoes an earlier undo), it is refused for an account, role, setting or table that is protected now, it never puts a
+password or sign-in method back, and it does not re-create something that was deleted in the meantime.
 
 ## Connecting an AI client
 

@@ -34,13 +34,27 @@ class protected_list {
         'registration_hubs', 'messageinbound_handlers', 'messageinbound_messagelist', 'lti_access_tokens', 'lti_types_config',
         'enrol_lti_lti2_consumer', 'enrol_lti_app_registration', 'tool_mfa', 'tool_mfa_secrets', 'tool_mfa_auth',
         'h5p_libraries_cachedassets', 'payment_accounts', 'payment_gateways', 'webdav_locks', 'upgrade_log', 'cache_flags',
-        'filter_active', 'task_scheduled', 'task_adhoc', 'search_simpledb_index', 'files_reference', 'repository_instance_config'];
+        'filter_active', 'task_scheduled', 'task_adhoc', 'search_simpledb_index', 'files_reference', 'repository_instance_config',
+        // Code that Moodle loads or runs by name, and serialized data it unserializes.
+        'external_functions', 'modules', 'block', 'backup_controllers', 'backup_courses', 'events_queue', 'events_queue_handlers',
+        'events_handlers', 'profiling', 'analytics_models', 'analytics_models_log', 'lock_db', 'task_log',
+        // What decides who may do what, and where files and contexts point.
+        'context', 'context_temp', 'files', 'tool_cohortroles', 'user_devices',
+        'logstore_standard_log', 'messageinbound_datakeys', 'message_processors', 'message_providers',
+        // Connections to other systems, with their keys.
+        'sms_gateways', 'sms_messages', 'ai_providers', 'ai_action_register', 'portfolio_instance', 'portfolio_instance_config',
+        'portfolio_instance_user', 'repository', 'repository_instances', 'lti_types', 'lti_tool_proxies', 'lti_tool_settings',
+        'badge_backpack', 'badge_backpack_oauth2', 'badge_external_backpack', 'communication', 'communication_user',
+        'bigbluebuttonbn', 'bigbluebuttonbn_recordings', 'webdav_locks'];
 
     /** @var string Prefixes of protected tables. */
-    public const TABLE_PREFIXES = ['local_sitemanager_', 'oauth2_', 'tool_mfa', 'auth_'];
+    public const TABLE_PREFIXES = ['local_sitemanager_', 'oauth2_', 'tool_mfa', 'auth_', 'mnet_', 'enrol_lti_', 'enrol_paypal',
+        'tool_dataprivacy_', 'tool_policy', 'adminpresets', 'matrix_', 'paygw_', 'payment', 'factor_', 'mnetservice_',
+        'tool_oauth2', 'tool_usertours', 'tool_monitor_'];
 
     /** @var string[] Columns whose values are never shown. */
-    public const COLUMN_PATTERN = '/(password|secret|token|privatekey|private_key|salt|sesskey|apikey|api_key|^key$|credential)/i';
+    public const COLUMN_PATTERN = '/(password|secret|token|privatekey|private_key|salt|sesskey|apikey|api_key|^key$|credential'
+        . '|pass$|accesskey|datakey|^configdata$|^customdata$|pushid)/i';
 
     /** @var string[] Core settings that no permission may read or change. */
     public const SETTINGS = ['siteadmins', 'passwordsaltmain', 'auth', 'registerauth', 'authpreventaccountcreation',
@@ -57,16 +71,45 @@ class protected_list {
         'aspellpath', 'pathtodot', 'pathtogs', 'pathtopdftoppm', 'pathtopython', 'pathtounoconv', 'geoip2file',
         'filescanner', 'antiviruses', 'svgicons', 'xsendfile', 'xsendfilealiases', 'preventexecpath', 'debug',
         'debugdisplay', 'perfdebug', 'debugsmtp', 'debugpageinfo', 'allowcohortthemes', 'customscripts',
-        'mnet_dispatcher_mode', 'mnet_localhost_id', 'registrationpending'];
+        'mnet_dispatcher_mode', 'mnet_localhost_id', 'registrationpending',
+        // Where the site's e-mail goes (password reset links), and where people sign in.
+        'divertallemailsto', 'divertallemailsexcept', 'emaildkimselector', 'supportemail', 'supportpage',
+        'alternateloginurl', 'forgottenpasswordurl', 'authloginviaemail', 'allowaccountssameemail', 'verifychangedemail',
+        'allowemailaddresses', 'denyemailaddresses', 'limitconcurrentlogins', 'recaptchapublickey', 'recaptchaprivatekey',
+        'emailchangeconfirmation', 'extendedusernamechars', 'protectusernames', 'passwordreuselimit', 'minpasswordlength',
+        'minpassworddigits', 'minpasswordlower', 'minpasswordupper', 'minpasswordnonalphanum', 'maxconsecutiveidentchars',
+        'passwordpolicycheckonlogin', 'pwresettime', 'passwordchangelogout', 'passwordchangetokendeletion', 'tokenduration',
+        'allowobjectembed', 'forceclean', 'sessioncookie', 'sessioncookiepath', 'sessioncookiedomain', 'sessiontimeout',
+        'sessiontimeoutwarning', 'allowbeforeblock', 'allowedip', 'reverseproxyignore', 'proxylogunsafe', 'proxyfixunsafe',
+        'airnotifierurl', 'airnotifierport', 'airnotifieraccesskey', 'airnotifierappname', 'mobilecssurl', 'sitepolicy',
+        'sitepolicyguest', 'autologinguests', 'guestloginbutton', 'opentowebcrawlers', 'profilesforenrolledusersonly',
+        'bigbluebuttonbn_server_url', 'bigbluebuttonbn_shared_secret', 'geoipmaxmindlicensekey', 'geopluginapikey',
+        'googlemapkey3', 'enablewsdocumentation', 'allowstealth', 'legacyfilesaddallowed', 'repositoryallowexternallinks'];
+
+    /** @var string[] Settings pages of Site administration that no permission may read or change (security and sign-in). */
+    public const SETTING_PAGES = ['sitepolicies', 'httpsecurity', 'http', 'manageauths', 'loginsettings', 'userpolicies',
+        'outgoingmailconfig', 'messageinbound_mailsettings', 'ipblocker', 'sessionhandling', 'systempaths', 'debugging',
+        'webproxy', 'policysettings', 'supportcontact', 'premiumfeatures', 'externalservices', 'webservicesoverview',
+        'mobilesettings', 'mobileauthentication', 'mobileappearance', 'mobilefeatures', 'messagesettingairnotifier',
+        'notifications', 'enrolsettingsdatabase', 'enrolsettingsldap', 'enrolsettingsflatfile', 'enrolsettingsimsenterprise',
+        'enrolsettingslti', 'enrolsettingspaypal', 'enrolsettingsfee', 'enrolsettingsmnet', 'experimentalsettings',
+        'filtersettingmathjaxloader', 'registration', 'adminpresets', 'privacysettings', 'dataprivacysettings',
+        'analyticssettings', 'manageoauth2', 'paymentaccounts'];
 
     /** @var string[] Plugins whose settings no permission may read or change. */
     public const SETTING_PLUGINS = ['local_sitemanager', 'tool_mfa', 'auth', 'webservice', 'antivirus', 'tool_mobile',
-        'tool_oauth2', 'factor', 'core_admin', 'logstore', 'tool_log', 'mnet', 'tool_dataprivacy'];
+        'tool_oauth2', 'factor', 'core_admin', 'logstore', 'tool_log', 'mnet', 'tool_dataprivacy',
+        // Enrolment from other systems (they decide who gets which role), scripts loaded into every page, payments, messaging.
+        'enrol_database', 'enrol_ldap', 'enrol_flatfile', 'enrol_imsenterprise', 'enrol_lti', 'enrol_paypal', 'enrol_fee',
+        'enrol_mnet', 'filter_mathjaxloader', 'paygw', 'message_airnotifier', 'smsgateway', 'aiprovider', 'tool_policy',
+        'tool_messageinbound', 'communication', 'mod_bigbluebuttonbn', 'tool_moodlenet', 'repository'];
 
     /** @var string[] Capabilities that make a role protected: it cannot be given or taken through the API. */
     public const ROLE_CAPABILITIES = ['moodle/site:config', 'moodle/role:manage', 'moodle/role:override', 'moodle/user:create',
         'moodle/user:update', 'moodle/user:delete', 'moodle/user:loginas', 'moodle/site:uploadusers',
-        'moodle/webservice:createtoken', 'moodle/user:editprofile', 'moodle/site:approvecourse',
+        'moodle/webservice:createtoken', 'moodle/webservice:managealltokens', 'moodle/user:editprofile',
+        'moodle/site:approvecourse', 'moodle/cohort:manage', 'moodle/category:manage', 'moodle/backup:userinfo',
+        'moodle/restore:userinfo',
         'local/sitemanager:use', 'local/sitemanager:manage', 'local/sitemanager:approve'];
 
     /** @var string[] Plugins that cannot be enabled, disabled or uninstalled. */
@@ -110,17 +153,24 @@ class protected_list {
      *
      * @param string $name
      * @param string $plugin '' or 'core' for core settings
+     * @param string $page The settings page it is on, when known
      * @return bool
      */
-    public static function is_protected_setting(string $name, string $plugin): bool {
+    public static function is_protected_setting(string $name, string $plugin, string $page = ''): bool {
         $plugin = ($plugin === '' || $plugin === 'moodle') ? 'core' : $plugin;
+        if ($page !== '' && self::is_protected_page($page)) {
+            return true;
+        }
         $full = $plugin === 'core' ? $name : $plugin . '/' . $name;
         if (in_array($full, settings::extra_protected_settings(), true)) {
             return true;
         }
         if ($plugin === 'core') {
             return in_array($name, self::SETTINGS, true) || str_starts_with($name, 'pathto')
-                || str_starts_with($name, 'auth_') || str_starts_with($name, 'mnet');
+                || str_starts_with($name, 'auth_') || str_starts_with($name, 'mnet')
+                || str_starts_with($name, 'messageinbound') || str_starts_with($name, 'smtp')
+                || str_starts_with($name, 'proxy') || str_starts_with($name, 'airnotifier')
+                || str_starts_with($name, 'recaptcha');
         }
         foreach (self::SETTING_PLUGINS as $p) {
             if ($plugin === $p || str_starts_with($plugin, $p . '_')) {
@@ -128,6 +178,73 @@ class protected_list {
             }
         }
         return false;
+    }
+
+    /**
+     * Whether a settings page of Site administration is protected.
+     *
+     * @param string $page
+     * @return bool
+     */
+    public static function is_protected_page(string $page): bool {
+        if (
+            in_array($page, self::SETTING_PAGES, true) || str_starts_with($page, 'authsetting')
+                || str_starts_with($page, 'messageinbound') || str_starts_with($page, 'mobile')
+                || str_starts_with($page, 'webservice') || str_starts_with($page, 'factor_')
+                || str_starts_with($page, 'paymentgateway') || str_starts_with($page, 'local_sitemanager')
+                || str_starts_with($page, 'cachestore') || str_starts_with($page, 'mlbackend')
+                || str_starts_with($page, 'profiling') || str_starts_with($page, 'antivirus')
+                || str_starts_with($page, 'logsetting') || str_starts_with($page, 'smsgateway')
+                || str_starts_with($page, 'aiprovider')
+        ) {
+            return true;
+        }
+        return false;
+    }
+
+    /**
+     * Whether a value written to a column or setting that holds role ids names a protected role.
+     *
+     * @param mixed $value One role id, a list, or a comma-separated list
+     * @return bool
+     */
+    public static function names_protected_role(mixed $value): bool {
+        $ids = is_array($value) ? array_merge(array_keys($value), array_values($value)) : explode(',', (string) $value);
+        foreach ($ids as $id) {
+            if (is_numeric($id) && (int) $id > 0 && self::role_exists((int) $id) && self::is_protected_role((int) $id)) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    /**
+     * Whether a database row names a protected role in a column that holds role ids (roleid, defaultrole…).
+     *
+     * @param array $row Column => value
+     * @return bool
+     */
+    public static function row_names_protected_role(array $row): bool {
+        foreach ($row as $column => $value) {
+            if (
+                preg_match('/role(id|ids)?$/i', (string) $column) && $value !== null && $value !== ''
+                    && self::names_protected_role($value)
+            ) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    /**
+     * Whether a role with this id exists.
+     *
+     * @param int $roleid
+     * @return bool
+     */
+    private static function role_exists(int $roleid): bool {
+        global $DB;
+        return $DB->record_exists('role', ['id' => $roleid]);
     }
 
     /**
@@ -161,19 +278,19 @@ class protected_list {
 
     /**
      * Whether a user is protected from every change: site administrators, the guest user, the caller themself,
-     * and accounts with a protected role in the system context.
+     * and accounts with a protected role in any context (the system, a category, a course…).
      *
      * @param int $userid
      * @param int $callerid
      * @return bool
      */
     public static function is_protected_user(int $userid, int $callerid): bool {
-        global $CFG;
+        global $CFG, $DB;
         if ($userid === $callerid || is_siteadmin($userid) || $userid === (int) $CFG->siteguest || $userid <= 0) {
             return true;
         }
-        foreach (get_user_roles(\context_system::instance(), $userid, false) as $ra) {
-            if (self::is_protected_role((int) $ra->roleid)) {
+        foreach ($DB->get_fieldset_sql('SELECT DISTINCT roleid FROM {role_assignments} WHERE userid = ?', [$userid]) as $roleid) {
+            if (self::is_protected_role((int) $roleid)) {
                 return true;
             }
         }

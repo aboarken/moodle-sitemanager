@@ -63,7 +63,7 @@ foreach ($pending as $r) {
     echo html_writer::start_div('card-body');
     echo $OUTPUT->heading(s($r->action) . ' ' . ui::badge(get_string('feature_' . $r->feature, 'local_sitemanager'), 'info'), 4);
     echo html_writer::tag('p', get_string('requested_by', 'local_sitemanager', (object) [
-        'user' => $user ? fullname($user) . ' (' . $user->username . ')' : $r->userid,
+        'user' => $user ? s(fullname($user) . ' (' . $user->username . ')') : (int) $r->userid,
         'time' => ui::date((int) $r->timecreated), 'expires' => ui::date((int) $r->timeexpires)]), ['class' => 'small']);
     echo html_writer::tag('pre', s($r->summary), ['class' => 'bg-light p-2 small', 'style' => 'max-height: 24em; overflow: auto']);
     echo html_writer::tag('details', html_writer::tag('summary', get_string('parameters', 'local_sitemanager'))

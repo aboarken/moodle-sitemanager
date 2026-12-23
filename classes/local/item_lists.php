@@ -91,7 +91,11 @@ class item_lists {
                 }
                 return $out;
             case 'settings':
-                return config_index::pages();
+                return array_filter(
+                    config_index::pages(),
+                    fn($page) => !protected_list::is_protected_page($page),
+                    ARRAY_FILTER_USE_KEY
+                );
             case 'plugintypes':
                 $out = [];
                 foreach (array_keys(\core_component::get_plugin_types()) as $t) {

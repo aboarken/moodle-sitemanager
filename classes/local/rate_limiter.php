@@ -33,18 +33,43 @@ class rate_limiter {
      */
     public static function hit(int $userid, int $limit, ?int $now = null): void {
         $now = $now ?? time();
+        if (self::count('u' . $userid, $now) > $limit) {
+            $retry = 60 - ($now % 60);
+            throw api_exception::make(429, 'rate_limited', $limit, ['retry_after' => $retry]);
+        }
+    }
+
+    /** @var int Requests a minute from one address that fail to sign in before they are refused without being logged. */
+    public const FAILED_LIMIT = 20;
+
+    /**
+     * Count one more request under a key in the current minute.
+     *
+     * @param string $key
+     * @param int|null $now
+     * @return int How many so far this minute
+     */
+    public static function count(string $key, ?int $now = null): int {
+        $now = $now ?? time();
         $window = intdiv($now, 60);
         $cache = \cache::make('local_sitemanager', 'ratelimit');
-        $key = 'u' . $userid;
         $entry = $cache->get($key);
         if (!is_array($entry) || ($entry['w'] ?? -1) !== $window) {
             $entry = ['w' => $window, 'n' => 0];
         }
         $entry['n']++;
         $cache->set($key, $entry);
-        if ($entry['n'] > $limit) {
-            $retry = 60 - ($now % 60);
-            throw api_exception::make(429, 'rate_limited', $limit, ['retry_after' => $retry]);
-        }
+        return $entry['n'];
+    }
+
+    /**
+     * Count a request that failed to sign in. Past the limit the address is refused without a log line, so nobody
+     * can fill the activity log (or guess tokens quickly) without a token.
+     *
+     * @param string $ip
+     * @return bool Whether the request is still within the limit
+     */
+    public static function failed_signin(string $ip): bool {
+        return self::count('f' . md5($ip)) <= self::FAILED_LIMIT;
     }
 }
