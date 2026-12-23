@@ -84,13 +84,13 @@ class admin_support {
         $service = token_auth::service();
         if (!$role) {
             $missing[] = 'role';
-        } else if (!$roleid) {
+        } else if (!$roleid && !self::is_leftover_role($role)) {
             $blockers[] = get_string('setup_blocker_role', 'local_sitemanager', self::ROLE);
         }
         if (!$user) {
             $missing[] = 'user';
         } else {
-            if (!$userid) {
+            if (!$userid && !self::is_leftover_user($user, $role ?: null)) {
                 $blockers[] = get_string('setup_blocker_user', 'local_sitemanager', self::USERNAME);
             }
             if (is_siteadmin($user)) {
@@ -113,6 +113,52 @@ class admin_support {
             $missing[] = 'token';
         }
         return ['role' => $role ?: null, 'user' => $user ?: null, 'missing' => $missing, 'blockers' => $blockers];
+    }
+
+    /**
+     * Whether a role named like ours, that this installation has no record of, is the one an earlier installation of
+     * Site Manager made (the role and the user stay when the plugin is uninstalled): it allows nothing, or only the
+     * use of Site Manager, and can be assigned in the system context only.
+     *
+     * @param \stdClass $role
+     * @return bool
+     */
+    private static function is_leftover_role(\stdClass $role): bool {
+        global $DB;
+        if ($role->archetype !== '') {
+            return false;
+        }
+        if (
+            $DB->record_exists_select(
+                'role_capabilities',
+                'roleid = ? AND permission = ? AND capability <> ?',
+                [$role->id, CAP_ALLOW, 'local/sitemanager:use']
+            )
+        ) {
+            return false;
+        }
+        return array_values(array_map('intval', get_role_contextlevels($role->id))) === [CONTEXT_SYSTEM];
+    }
+
+    /**
+     * Whether a user named like ours, that this installation has no record of, is the one an earlier installation
+     * made: it signs in with web service tokens only and has no role but the assistant's.
+     *
+     * @param \stdClass $user
+     * @param \stdClass|null $role
+     * @return bool
+     */
+    private static function is_leftover_user(\stdClass $user, ?\stdClass $role): bool {
+        global $DB;
+        if ($user->auth !== 'webservice' || is_siteadmin($user)) {
+            return false;
+        }
+        $others = $role ? 'roleid <> ?' : '1 = 1';
+        return !$DB->record_exists_select(
+            'role_assignments',
+            "userid = ? AND $others",
+            $role ? [$user->id, $role->id] : [$user->id]
+        );
     }
 
     /**

@@ -20,6 +20,7 @@ use local_sitemanager\local\api_exception;
 use local_sitemanager\local\backups;
 use local_sitemanager\local\caller;
 use local_sitemanager\local\features;
+use local_sitemanager\local\html;
 use local_sitemanager\local\secret_mask;
 
 /**
@@ -260,7 +261,7 @@ class content_actions extends base {
     private function section_update(int $courseid, int $num, array $data, caller $c): array {
         global $DB;
         $course = $this->course($courseid, $c, features::WRITE);
-        $data = self::only($data, ['name', 'summary', 'summaryformat', 'visible']);
+        $data = html::clean_fields(self::only($data, ['name', 'summary', 'summaryformat', 'visible']), ['name', 'summary']);
         $section = $DB->get_record('course_sections', ['course' => $courseid, 'section' => $num]);
         if (!$section) {
             throw api_exception::make(404, 'not_found', 'section ' . $num);
@@ -288,7 +289,10 @@ class content_actions extends base {
      */
     private function section_add(array $p, caller $c): array {
         $course = $this->course((int) $p['courseid'], $c, features::WRITE);
-        $data = self::only((array) ($p['data'] ?? []), ['name', 'summary', 'summaryformat', 'visible']);
+        $data = html::clean_fields(
+            self::only((array) ($p['data'] ?? []), ['name', 'summary', 'summaryformat', 'visible']),
+            ['name', 'summary']
+        );
         if ($c->dryrun) {
             return self::preview($c, ['action' => 'add section', 'position' => $p['position'] ?? 'end', 'data' => $data]);
         }
@@ -382,7 +386,37 @@ class content_actions extends base {
                 throw api_exception::make(400, 'invalid_parameter', (object) ['name' => 'fields.' . $k, 'type' => 'scalar']);
             }
         }
-        return $fields;
+        // A link must be a web address: no javascript: or data: URLs.
+        if (
+            $modname === 'url' && isset($fields['externalurl'])
+                && !preg_match('~^https?://[^\s<>"\']+$~i', (string) $fields['externalurl'])
+        ) {
+            throw api_exception::make(400, 'invalid_parameter', (object) ['name' => 'fields.externalurl', 'type' => 'http(s) URL']);
+        }
+        return html::clean_all($fields);
+    }
+
+    /**
+     * The values an activity's form would fill in: the site's defaults for the module (its settings) and the
+     * defaults of its table, for everything the caller did not send.
+     *
+     * @param string $modname
+     * @param \stdClass $info
+     */
+    private static function add_defaults(string $modname, \stdClass $info): void {
+        global $DB;
+        foreach ([(array) get_config($modname), (array) get_config('mod_' . $modname)] as $config) {
+            foreach ($config as $key => $value) {
+                if ($key !== 'version' && !property_exists($info, $key) && is_scalar($value)) {
+                    $info->$key = $value;
+                }
+            }
+        }
+        foreach ($DB->get_columns($modname) as $name => $column) {
+            if (!property_exists($info, $name) && !in_array($name, self::FIXED_COLUMNS, true) && $column->has_default) {
+                $info->$name = $column->default_value;
+            }
+        }
     }
 
     /**
@@ -414,7 +448,7 @@ class content_actions extends base {
             'visible' => (int) ($p['visible'] ?? 1),
             'visibleoncoursepage' => 1,
             'name' => (string) ($p['name'] ?? ($fields['name'] ?? get_string('modulename', $modname))),
-            'intro' => (string) ($p['intro'] ?? ($fields['intro'] ?? '')),
+            'intro' => (string) html::clean($p['intro'] ?? ($fields['intro'] ?? '')),
             'introformat' => (int) ($fields['introformat'] ?? FORMAT_HTML),
             'groupmode' => 0,
             'groupingid' => 0,
@@ -425,6 +459,7 @@ class content_actions extends base {
             $info->page = ['text' => $fields['content'], 'format' => (int) ($fields['contentformat'] ?? FORMAT_HTML),
                 'itemid' => 0];
         }
+        self::add_defaults($modname, $info);
         if ($c->dryrun) {
             return self::preview($c, ['action' => 'create activity', 'course' => (int) $course->id, 'modname' => $modname,
                 'section' => $sectionnum, 'name' => $info->name, 'fields' => $fields]);
@@ -451,7 +486,7 @@ class content_actions extends base {
         $fields = self::module_fields($cm->modname, (array) ($data['fields'] ?? []));
         foreach (['name', 'intro', 'introformat'] as $k) {
             if (array_key_exists($k, $data)) {
-                $fields[$k] = $data[$k];
+                $fields[$k] = html::clean($data[$k]);
             }
         }
         $instance = $DB->get_record($cm->modname, ['id' => $cm->instance], '*', MUST_EXIST);

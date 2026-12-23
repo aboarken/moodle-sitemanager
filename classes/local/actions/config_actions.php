@@ -21,6 +21,7 @@ use local_sitemanager\local\backups;
 use local_sitemanager\local\caller;
 use local_sitemanager\local\config_index;
 use local_sitemanager\local\features;
+use local_sitemanager\local\html;
 use local_sitemanager\local\protected_list;
 use local_sitemanager\local\secret_mask;
 
@@ -109,6 +110,9 @@ class config_actions extends base {
         }
         $out = [];
         foreach (config_index::pages() as $name => $title) {
+            if (protected_list::is_protected_page($name)) {
+                continue;
+            }
             if ($this->gateway->allows_item($c, 'config', features::READ, $name)) {
                 $out[] = ['page' => $name, 'title' => $title, 'settings' => $counts[$name] ?? 0];
             }
@@ -136,7 +140,7 @@ class config_actions extends base {
             'type' => preg_replace('/^admin_setting_/', '', get_class($s)),
             'value' => $secret ? ($value === null || $value === '' ? '(not set)' : '(set)') : $value,
             'default' => $secret ? null : $s->get_defaultsetting(),
-            'locked' => config_index::is_locked($s),
+            'locked' => config_index::is_locked($s) || protected_list::is_protected_page($entry['page']),
         ];
         if (property_exists($s, 'choices') && is_array($s->choices ?? null)) {
             $out['choices'] = array_map(fn($v) => is_string($v) || $v instanceof \lang_string ? (string) $v : $v, $s->choices);
@@ -153,7 +157,7 @@ class config_actions extends base {
      */
     private function visible(array $entry, caller $c): bool {
         $s = $entry['setting'];
-        return !protected_list::is_protected_setting($s->name, (string) ($s->plugin ?? ''))
+        return !protected_list::is_protected_setting($s->name, (string) ($s->plugin ?? ''), $entry['page'])
             && $this->gateway->allows_item($c, 'config', features::READ, $entry['page']);
     }
 
@@ -205,6 +209,9 @@ class config_actions extends base {
         if (!$entry) {
             throw api_exception::make(404, 'not_found', 'setting ' . $plugin . '/' . $name);
         }
+        if (protected_list::is_protected_page($entry['page'])) {
+            throw api_exception::make(403, 'protected_setting', $plugin . '/' . $name);
+        }
         $this->gateway->require_item($c, 'config', $level, $entry['page']);
         if ($level >= features::WRITE && config_index::is_locked($entry['setting'])) {
             throw api_exception::make(403, 'protected_setting', $plugin . '/' . $name);
@@ -245,6 +252,14 @@ class config_actions extends base {
             $value = '';
         }
         $secret = config_index::is_secret($s);
+        // A setting that holds roles (a default role, the roles of a list) can never name a protected role.
+        if (config_index::holds_roles($s) && protected_list::names_protected_role($value)) {
+            throw api_exception::make(403, 'protected_role', ($s->plugin ?: 'core') . '/' . $s->name);
+        }
+        // Text that is shown to everyone is cleaned like any other HTML the assistant writes.
+        if (is_string($value) && $s instanceof \admin_setting_confightmleditor) {
+            $value = html::clean($value);
+        }
         $before = $s->get_setting();
         // A single-choice setting ignores a value it does not offer: refuse it instead.
         if (

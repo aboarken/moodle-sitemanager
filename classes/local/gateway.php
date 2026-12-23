@@ -625,7 +625,7 @@ class gateway {
             'username' => $caller->username,
             'ip' => $caller->ip,
             'transport' => $caller->transport,
-            'feature' => $def?->feature ?? '',
+            'feature' => $caller->logfeature !== '' ? $caller->logfeature : ($def?->feature ?? ''),
             'action' => $def?->name ?? $name,
             'target' => $caller->target,
             'result' => $result,

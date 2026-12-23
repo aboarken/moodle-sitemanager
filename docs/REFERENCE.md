@@ -1275,9 +1275,9 @@ curl "$SM/plugins/{component}" -H "Authorization: Bearer $TOKEN"
 
 ### `plugins_enable`
 
-`POST plugins/:component/enable` · needs **write** · can be undone
+`POST plugins/:component/enable` · needs **write**
 
-Enable a plugin (for plugin types that can be enabled and disabled).
+Enable a plugin (for plugin types that can be enabled and disabled). To undo it, call plugins_disable.
 
 | Parameter | Type | Required | Description |
 |---|---|---|---|
@@ -1291,9 +1291,9 @@ curl -X POST "$SM/plugins/{component}/enable" -H "Authorization: Bearer $TOKEN"
 
 ### `plugins_disable`
 
-`POST plugins/:component/disable` · needs **write** · can be undone · risky (approval by default)
+`POST plugins/:component/disable` · needs **write** · risky (approval by default)
 
-Disable a plugin.
+Disable a plugin. To undo it, call plugins_enable.
 
 | Parameter | Type | Required | Description |
 |---|---|---|---|

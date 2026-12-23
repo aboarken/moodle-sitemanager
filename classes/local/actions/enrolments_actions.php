@@ -265,6 +265,9 @@ class enrolments_actions extends base {
         if (protected_list::is_protected_role((int) $role->id)) {
             throw api_exception::make(403, 'protected_role', $shortname);
         }
+        if (!in_array(CONTEXT_COURSE, array_map('intval', get_role_contextlevels($role->id)), true)) {
+            throw api_exception::make(400, 'role_context', \context_helper::get_level_name(CONTEXT_COURSE));
+        }
         if (protected_list::is_protected_user((int) $user->id, $c->userid)) {
             throw api_exception::make(403, 'protected_user');
         }
@@ -308,6 +311,9 @@ class enrolments_actions extends base {
         $course = $this->course((int) $p['courseid'], $c, features::WRITE);
         $user = self::user((int) $p['userid']);
         $data = self::only($p['data'], ['status', 'timestart', 'timeend']);
+        if (protected_list::is_protected_user((int) $user->id, $c->userid)) {
+            throw api_exception::make(403, 'protected_user');
+        }
         [$plugin, $instance] = self::manual($course);
         $ue = $DB->get_record('user_enrolments', ['enrolid' => $instance->id, 'userid' => $user->id]);
         if (!$ue) {
@@ -396,7 +402,8 @@ class enrolments_actions extends base {
     private function group_create(array $p, caller $c): array {
         $course = $this->course((int) $p['courseid'], $c, features::WRITE);
         $data = (object) ['courseid' => $course->id, 'name' => clean_param($p['name'], PARAM_TEXT),
-            'idnumber' => (string) ($p['idnumber'] ?? ''), 'description' => (string) ($p['description'] ?? ''),
+            'idnumber' => (string) ($p['idnumber'] ?? ''),
+            'description' => (string) \local_sitemanager\local\html::clean($p['description'] ?? ''),
             'descriptionformat' => FORMAT_HTML];
         if ($data->idnumber !== '' && groups_get_group_by_idnumber($course->id, $data->idnumber)) {
             throw api_exception::make(409, 'duplicate', 'idnumber ' . $data->idnumber);

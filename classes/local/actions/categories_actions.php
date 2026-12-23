@@ -199,7 +199,7 @@ class categories_actions extends base {
      * @return array
      */
     private static function clean(array $data): array {
-        $data = self::only($data, self::FIELDS);
+        $data = \local_sitemanager\local\html::clean_fields(self::only($data, self::FIELDS), ['description']);
         if (isset($data['name'])) {
             $data['name'] = clean_param((string) $data['name'], PARAM_TEXT);
             if (trim($data['name']) === '') {
@@ -308,6 +308,18 @@ class categories_actions extends base {
             $target = $this->category($moveto, $c, features::WRITE);
             if (in_array((string) $cat->id, \local_sitemanager\local\gateway::category_path((int) $target->id), true)) {
                 throw api_exception::make(400, 'invalid_move');
+            }
+        }
+        // Courses in the category (and below) are deleted or moved with it: that needs the Courses permission too.
+        global $DB;
+        $ids = array_merge([(int) $cat->id], array_map('intval', $cat->get_all_children_ids()));
+        [$in, $params] = $DB->get_in_or_equal($ids);
+        if ($DB->record_exists_select('course', "category $in", $params)) {
+            foreach ($ids as $catid) {
+                $this->gateway->require_category($c, 'courses', features::MODIFY, $catid);
+            }
+            if ($moveto !== null) {
+                $this->gateway->require_category($c, 'courses', features::MODIFY, $moveto);
             }
         }
         $info = self::export($cat) + ['subcategories' => count($cat->get_all_children_ids())];

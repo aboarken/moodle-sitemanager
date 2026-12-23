@@ -155,6 +155,7 @@ class backups {
                     : ($b->tablename . '#' . $b->recordid),
                 'undo' => match ($b->kind) {
                     'created' => 'delete the record',
+                    'deleted' => 'insert the record again',
                     'config' => $b->data === null ? 'remove the setting' : 'put the old value back',
                     default => 'put the old record back',
                 },
@@ -164,26 +165,113 @@ class backups {
         return $out;
     }
 
+    /** @var string[] Tables of things with dependents: a deleted one is never re-created from its record alone. */
+    private const ENTITY_TABLES = ['course', 'course_categories', 'course_sections', 'course_modules', 'user', 'cohort',
+        'groups', 'user_enrolments', 'groups_members', 'cohort_members', 'task_scheduled'];
+
+    /** @var string[] Columns of the user table that Undo never puts back (credentials). */
+    private const USER_KEEP = ['password', 'secret', 'auth', 'username', 'mnethostid', 'deleted', 'confirmed'];
+
+    /**
+     * Back up a record before this plugin deletes it row by row, so Undo may insert it again.
+     *
+     * @param caller $caller
+     * @param string $table
+     * @param int $id
+     * @return int|null
+     */
+    public static function deleted(caller $caller, string $table, int $id): ?int {
+        global $DB;
+        if ($caller->dryrun) {
+            return null;
+        }
+        $row = $DB->get_record($table, ['id' => $id]);
+        if (!$row) {
+            return null;
+        }
+        return self::store($caller, 'deleted', $table, $id, '', '', json_encode($row));
+    }
+
+    /**
+     * Refuse to undo what is protected now, whatever it was when the backup was made: an account that became an
+     * administrator, a role or a setting that is protected, a table the Database permission may not reach.
+     * An administrator who undoes on the Activity log screen is not held to this.
+     *
+     * @param \stdClass[] $rows Backups of the log line
+     * @param caller $caller
+     * @param string $feature Permission of the change that is undone
+     */
+    private static function check_protections(array $rows, caller $caller, string $feature): void {
+        global $DB;
+        if ($caller->internal) {
+            return;
+        }
+        foreach ($rows as $b) {
+            if ($b->kind === 'config') {
+                $entry = config_index::find($b->name, $b->plugin === '' ? 'core' : $b->plugin);
+                if (protected_list::is_protected_setting($b->name, $b->plugin, $entry['page'] ?? '')) {
+                    throw api_exception::make(403, 'protected_setting', ($b->plugin ?: 'core') . '/' . $b->name);
+                }
+                continue;
+            }
+            $table = $b->tablename;
+            $old = $b->data === null ? null : (object) json_decode($b->data, true);
+            if ($table === 'user' && protected_list::is_protected_user((int) $b->recordid, $caller->userid)) {
+                throw api_exception::make(403, 'protected_user');
+            }
+            if ($table === 'role_assignments') {
+                $now = $DB->get_record('role_assignments', ['id' => $b->recordid]);
+                foreach (array_filter([$old, $now ?: null]) as $ra) {
+                    if (protected_list::is_protected_role((int) $ra->roleid)) {
+                        throw api_exception::make(403, 'protected_role', (string) $ra->roleid);
+                    }
+                    if (protected_list::is_protected_user((int) $ra->userid, $caller->userid)) {
+                        throw api_exception::make(403, 'protected_user');
+                    }
+                }
+            }
+            if (in_array($table, ['user_enrolments', 'cohort_members', 'groups_members'], true)) {
+                $userid = (int) ($old->userid ?? $DB->get_field($table, 'userid', ['id' => $b->recordid]));
+                if ($userid && protected_list::is_protected_user($userid, $caller->userid)) {
+                    throw api_exception::make(403, 'protected_user');
+                }
+            }
+            if ($feature === 'database' && protected_list::is_protected_table($table)) {
+                throw api_exception::make(403, 'protected_table', $table);
+            }
+            if ($feature === 'database' && $old && protected_list::row_names_protected_role((array) $old)) {
+                throw api_exception::make(403, 'protected_role', $table);
+            }
+        }
+    }
+
     /**
      * Undo a log line: put every backup back, newest first. The undo is backed up too, so it can be undone.
      *
+     * What is protected now is never touched, a thing that was deleted in the meantime is not re-created, and a
+     * user's password and sign-in method are never put back.
+     *
      * @param int $logid
      * @param caller $caller
+     * @param string $feature Permission of the change that is undone
      * @return array What was restored
      */
-    public static function restore_log(int $logid, caller $caller): array {
-        global $DB;
+    public static function restore_log(int $logid, caller $caller, string $feature = ''): array {
+        global $CFG, $DB;
         $rows = $DB->get_records(self::TABLE, ['logid' => $logid], 'id DESC');
         if (!$rows) {
             throw api_exception::make(404, 'no_backup');
         }
+        self::check_protections($rows, $caller, $feature);
         $done = [];
         $courses = [];
         $dirtyusers = [];
+        $restored = 0;
         $transaction = $caller->dryrun ? null : $DB->start_delegated_transaction();
         foreach ($rows as $b) {
             if ($b->kind === 'config') {
-                $done[] = ['config' => ($b->plugin ?: 'core') . '/' . $b->name];
+                $done[] = ['config' => ($b->plugin ?: 'core') . '/' . $b->name, 'undo' => 'restore'];
+                $restored++;
                 if ($caller->dryrun) {
                     continue;
                 }
@@ -194,40 +282,77 @@ class backups {
                 } else {
                     set_config($b->name, json_decode($b->data), $plugin);
                 }
-            } else {
-                $table = $b->tablename;
-                $done[] = ['record' => $table . '#' . $b->recordid, 'undo' => $b->kind === 'created' ? 'delete' : 'restore'];
-                if (in_array($table, self::COURSE_TABLES, true)) {
-                    $courses[] = $table === 'course' ? (int) $b->recordid : (int) ($DB->get_field(
-                        $table,
-                        $table === 'course_format_options' ? 'courseid' : 'course',
-                        ['id' => $b->recordid]
-                    ) ?: 0);
-                }
-                if ($caller->dryrun) {
+                $DB->set_field(self::TABLE, 'restored', time(), ['id' => $b->id]);
+                continue;
+            }
+            $table = $b->tablename;
+            $exists = $DB->record_exists($table, ['id' => $b->recordid]);
+            $target = $table . '#' . $b->recordid;
+            if ($b->kind === 'created') {
+                if (!$exists) {
+                    $done[] = ['record' => $target, 'undo' => 'skipped', 'reason' => 'no longer exists'];
                     continue;
                 }
-                if ($b->kind === 'created') {
+                $done[] = ['record' => $target, 'undo' => 'delete'];
+                $restored++;
+                if (!$caller->dryrun) {
                     self::remove_created($caller, $table, (int) $b->recordid);
+                    $DB->set_field(self::TABLE, 'restored', time(), ['id' => $b->id]);
+                }
+                continue;
+            }
+            $row = (object) json_decode($b->data, true);
+            if (!$exists && ($b->kind !== 'deleted' || in_array($table, self::ENTITY_TABLES, true))) {
+                // It was deleted since: a bare record without what belongs to it would be broken.
+                $done[] = ['record' => $target, 'undo' => 'skipped', 'reason' => 'no longer exists'];
+                continue;
+            }
+            if ($exists && $b->kind === 'deleted') {
+                $done[] = ['record' => $target, 'undo' => 'skipped', 'reason' => 'exists again'];
+                continue;
+            }
+            $done[] = ['record' => $target, 'undo' => $exists ? 'restore' : 'insert'];
+            $restored++;
+            if (in_array($table, self::COURSE_TABLES, true)) {
+                $courses[] = $table === 'course' ? (int) $b->recordid
+                    : (int) ($row->course ?? $row->courseid ?? 0);
+            }
+            if ($caller->dryrun) {
+                continue;
+            }
+            if ($table === 'role_assignments') {
+                $dirtyusers[] = (int) $row->userid;
+                if (!$exists) {
+                    // Assign again the way Moodle does, so caches and events follow.
+                    $id = role_assign($row->roleid, $row->userid, $row->contextid, $row->component, $row->itemid);
+                    self::created($caller, 'role_assignments', (int) $id);
                     $DB->set_field(self::TABLE, 'restored', time(), ['id' => $b->id]);
                     continue;
                 }
-                $row = (object) json_decode($b->data, true);
-                if ($table === 'role_assignments' && isset($row->userid)) {
-                    $dirtyusers[] = (int) $row->userid;
-                }
-                if ($DB->record_exists($table, ['id' => $b->recordid])) {
-                    self::record($caller, $table, (int) $b->recordid);
-                    $DB->update_record($table, $row);
-                } else {
-                    $DB->import_record($table, $row);
-                    self::created($caller, $table, (int) $b->recordid);
-                    if (in_array($table, self::COURSE_TABLES, true) && $table !== 'course' && isset($row->course)) {
-                        $courses[] = (int) $row->course;
+            }
+            if ($exists) {
+                self::record($caller, $table, (int) $b->recordid);
+                if ($table === 'user') {
+                    foreach (self::USER_KEEP as $column) {
+                        unset($row->$column);
                     }
                 }
+                $DB->update_record($table, $row);
+                if ($table === 'user') {
+                    require_once($CFG->dirroot . '/user/lib.php');
+                    \core\event\user_updated::create_from_userid((int) $b->recordid)->trigger();
+                }
+            } else {
+                $DB->import_record($table, $row);
+                self::created($caller, $table, (int) $b->recordid);
             }
             $DB->set_field(self::TABLE, 'restored', time(), ['id' => $b->id]);
+        }
+        if ($restored === 0) {
+            if ($transaction) {
+                $transaction->allow_commit();
+            }
+            throw api_exception::make(409, 'undo_gone');
         }
         if ($transaction) {
             $transaction->allow_commit();

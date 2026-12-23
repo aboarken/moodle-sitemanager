@@ -30,7 +30,8 @@ class secret_mask {
 
     /** @var string Names that hold a secret. */
     public const SECRET_NAME = '/(pass(word|wd|phrase)?$|password|secret|token|api_?key|private_?key|privkey|salt|credential|'
-        . 'auth_?key|signature|bearer|^key$|sesskey|cookie)/i';
+        . 'auth_?key|signature|bearer|^key$|sesskey|cookie|pass$|access_?key|data_?key|license_?key|licence_?key|'
+        . 'map_?key|consumer_?key|shared_?key)/i';
 
     /** @var string[]|null Secret values of this site, longest first. */
     private static ?array $values = null;

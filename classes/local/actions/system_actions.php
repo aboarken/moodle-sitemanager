@@ -144,12 +144,16 @@ class system_actions extends base {
     private function restore(int $id, caller $c): array {
         global $DB;
         $r = $this->own_line($id, $c);
-        if (features::exists($r->feature)) {
-            // Undoing a creation deletes, so it needs Modify.
-            $deletes = $DB->record_exists(backups::TABLE, ['logid' => $id, 'kind' => 'created']);
-            $this->gateway->require_feature($c, $r->feature, $deletes ? features::MODIFY : features::WRITE);
+        if (!features::exists($r->feature)) {
+            // A line that belongs to no permission cannot be checked, so it is never undone through the API.
+            throw api_exception::make(403, 'undo_not_allowed');
         }
-        $done = backups::restore_log($id, $c);
+        // Undoing a creation deletes, so it needs Modify.
+        $deletes = $DB->record_exists(backups::TABLE, ['logid' => $id, 'kind' => 'created']);
+        $this->gateway->require_feature($c, $r->feature, $deletes ? features::MODIFY : features::WRITE);
+        // The undo is logged under the permission of the change it undoes, so undoing it again is checked the same way.
+        $c->logfeature = (string) $r->feature;
+        $done = backups::restore_log($id, $c, (string) $r->feature);
         return ['log_id' => $id, 'restored' => $done, 'dry_run' => $c->dryrun];
     }
 

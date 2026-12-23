@@ -47,6 +47,22 @@ Please open a private security advisory on GitHub (*Security › Report a vulner
 | Database | Reads and changes records of every table that is not protected. This bypasses Moodle's own rules: treat it as administrator access. Always needs approval. |
 | Command-line scripts | Runs a fixed list of Moodle's maintenance scripts; `scheduled_task --execute` and `adhoc_task --execute` run any task now. Always needs approval. |
 
+## Audit of version 1.1.0
+
+Version 1.1.0 is the result of a security audit of 1.0.1 (a code review and attack tests against a live Moodle 5.3 site).
+With the named permission turned on, an assistant could do more than intended; all of it is fixed in 1.1.0, each with a
+test. If you run 1.0.0 or 1.0.1 with any of these permissions on, upgrade.
+
+| Permission | What was possible before 1.1.0 |
+|---|---|
+| Database | Change Moodle's web service function registry (which decides what code a function loads), the index of stored files, contexts and other tables that grant power or hold keys; give an enrolment method the manager role. |
+| Site settings | Change settings that were not on the protected list but are as sensitive: divert all site e-mail (password reset links), the login and forgotten-password addresses, incoming mail and external enrolment connections, the MathJax script address, default roles. |
+| Any with Undo | Undo an old change to an account that had become an administrator since, putting its old record (and password) back; re-create a deleted course as a bare record; undo an undo without the permission. |
+| Course content, Courses, Categories, Cohorts, Groups | Store scripts in descriptions and activity texts, which Moodle shows uncleaned. |
+| Users | Change accounts that hold a powerful role in a category or course only (not site-wide). |
+| Course categories | Delete or move the courses of a category without the Courses permission. |
+| None (no token) | Fill the activity log with refused requests. |
+
 ## What masking cannot promise
 
 * A secret that is not stored under a name that says so (for example a key someone pasted into a course summary) is
@@ -54,6 +70,14 @@ Please open a private security advisory on GitHub (*Security › Report a vulner
 * Values shorter than 8 characters are masked by their name only, not wherever they appear.
 * Binary files are sent as they are.
 * What the assistant reads is sent to the AI provider behind the client you connect.
+
+## What the protected lists cannot promise
+
+The protected settings, tables and roles are lists of what is known to be dangerous. Moodle has thousands of settings
+and hundreds of tables, and add-ons bring their own: a list cannot know them all. Treat *Site settings*, *Plugins*,
+*Database* and *Command-line scripts* as administrator-level access even with the lists in place: limit them to the
+pages and tables the assistant needs, keep approval on, and add what your add-ons need to *More protected settings* and
+*More protected tables*.
 
 ## The assistant's account
 

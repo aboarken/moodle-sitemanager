@@ -281,6 +281,9 @@ class users_actions extends base {
         if (isset($data['suspended'])) {
             $data['suspended'] = (int) (bool) $data['suspended'];
         }
+        if (isset($data['description'])) {
+            $data['description'] = \local_sitemanager\local\html::clean($data['description']);
+        }
         return $data;
     }
 

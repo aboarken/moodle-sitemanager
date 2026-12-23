@@ -222,7 +222,7 @@ class courses_actions extends base {
      * @return array
      */
     private static function clean(array $data): array {
-        $data = self::only($data, self::FIELDS);
+        $data = \local_sitemanager\local\html::clean_fields(self::only($data, self::FIELDS), ['summary']);
         foreach (['fullname', 'shortname'] as $f) {
             if (array_key_exists($f, $data)) {
                 $data[$f] = trim(clean_param((string) $data[$f], PARAM_TEXT));

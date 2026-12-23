@@ -123,6 +123,15 @@ class settings {
     }
 
     /**
+     * Whether HTML written through the API is stored as it is (off by default: it is cleaned).
+     *
+     * @return bool
+     */
+    public static function unfiltered_html(): bool {
+        return (bool) self::get('unfilteredhtml', 0);
+    }
+
+    /**
      * Configuration names that can never be read or changed, besides the built-in list.
      *
      * @return string[]

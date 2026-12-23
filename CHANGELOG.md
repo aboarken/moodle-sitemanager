@@ -1,5 +1,41 @@
 # Changelog
 
+## 1.1.0 (2026-12-23)
+
+Security release after an audit of 1.0.1 (code review and attack tests on a live Moodle 5.3 site). Upgrade if any of
+*Database*, *Site settings*, *Users* or a content permission is on for the assistant. See SECURITY.md.
+
+Security:
+
+* Database: many more protected tables, among them the web service function registry, the lists of modules and
+  blocks, contexts, the index of stored files, queues of serialized data, Moodle's log and the tables of connections
+  to other systems; a record can no longer name a protected role (for example an enrolment method with the manager
+  role); more columns are masked.
+* Site settings: whole pages are now protected (site security, sign-in, mail, sessions, IP blocker, web services,
+  enrolment from other systems, the MathJax script address and others), and a setting that holds roles can no longer
+  be given a protected role.
+* Undo is checked at the time of the undo: refused for what is protected now, never puts a password or sign-in method
+  back, does not re-create what was deleted in the meantime, and undoing an undo needs the permission of the original
+  change.
+* HTML the assistant writes (descriptions, summaries, activity texts) is cleaned unless *Allow unfiltered HTML* is
+  turned on (new setting, off by default); links of URL activities must be http or https.
+* An account with a protected role in any context (not only site-wide) is protected; protected accounts can no longer
+  be put in cohorts or have their enrolments changed.
+* Deleting or moving a category that holds courses needs the *Courses* permission too.
+* Requests refused before any action ran (no token, wrong token) are logged at most 20 times a minute per address,
+  then answered 429 without a log line.
+* The CSV export of the activity log prefixes cells that start like a formula.
+
+Fixes:
+
+* Creating a page or URL activity failed with developer debugging on (missing form defaults).
+* After uninstalling and installing the plugin again, the setup button refused its own leftover role and user.
+* Database tool: table names are normalised before use; `like` on a number column and a text compared with a number
+  column answer 400 instead of a database error.
+* Enrolling with a role that cannot be assigned in a course is refused.
+* Enabling or disabling a plugin is no longer reported as undoable (it was not for modules, blocks and filters): use
+  the opposite tool.
+
 ## 1.0.1 (2026-12-16)
 
 * Tests: declare what each test covers with PHPUnit's `#[CoversClass]` attribute, which PHPUnit 11 (Moodle 5.2 and 5.3)

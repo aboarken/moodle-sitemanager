@@ -74,6 +74,23 @@ class endpoint {
     }
 
     /**
+     * Requests refused before any action ran (no token, a wrong token, the API off…) are logged, but only so many a
+     * minute from one address or one user: past that they get 429 and no log line, so the log cannot be flooded.
+     *
+     * @param caller $caller
+     * @return bool Whether the request was answered here with 429
+     */
+    private static function flooding(caller $caller): bool {
+        $key = $caller->userid > 0 ? 'user:' . $caller->userid : $caller->ip;
+        if (rate_limiter::failed_signin($key)) {
+            return false;
+        }
+        self::send_json(429, ['ok' => false, 'error' => ['status' => 429, 'code' => 'rate_limited',
+            'message' => api_exception::text('rate_limited', rate_limiter::FAILED_LIMIT)]], ['Retry-After' => '60']);
+        return true;
+    }
+
+    /**
      * The request body.
      *
      * @return string
@@ -128,6 +145,9 @@ class endpoint {
             $params = array_merge($params, $vars);
             $response = $gateway->run($def->name, $params, $caller);
         } catch (api_exception $e) {
+            if (self::flooding($caller)) {
+                return;
+            }
             $response = $gateway->refuse($e, $caller, $name);
         }
         self::send($response);
@@ -154,6 +174,9 @@ class endpoint {
             $caller = self::authenticate('mcp');
             $gateway->preflight($caller);
         } catch (api_exception $e) {
+            if (self::flooding($caller)) {
+                return;
+            }
             $gateway->refuse($e, $caller, 'mcp');
             $headers = [];
             if ($e->status === 401) {

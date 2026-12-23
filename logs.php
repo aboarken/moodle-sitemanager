@@ -57,9 +57,11 @@ if ($restore && confirm_sesskey()) {
     $c->internal = true;
     $start = microtime(true);
     try {
-        backups::restore_log($restore, $c);
+        $feature = (string) $DB->get_field(activity_log::TABLE, 'feature', ['id' => $restore]);
+        backups::restore_log($restore, $c, $feature);
         $logid = activity_log::write(['userid' => $c->userid, 'username' => $c->username, 'ip' => $c->ip, 'transport' => 'admin',
-            'feature' => 'system', 'action' => 'log_restore', 'target' => 'id=' . $restore, 'result' => 'ok', 'status' => 200,
+            'feature' => $feature !== '' ? $feature : 'system', 'action' => 'log_restore', 'target' => 'id=' . $restore,
+            'result' => 'ok', 'status' => 200,
             'durationms' => (int) round((microtime(true) - $start) * 1000)]);
         backups::link_to_log($c->backupids, $logid);
         redirect($url, get_string('undone', 'local_sitemanager', $restore), null, \core\output\notification::NOTIFY_SUCCESS);
@@ -80,7 +82,11 @@ if (optional_param('export', false, PARAM_BOOL)) {
         'csv',
         array_combine($fields, $fields),
         $rs,
-        fn($r) => activity_log::export($r)
+        // A cell that starts like a formula is prefixed, so a spreadsheet does not run what a caller wrote.
+        fn($r) => array_map(
+            fn($v) => (is_string($v) && preg_match('/^[=+\-@\t\r]/', $v)) ? "'" . $v : $v,
+            activity_log::export($r)
+        )
     );
     $rs->close();
     exit;
