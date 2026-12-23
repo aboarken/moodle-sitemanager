@@ -7,6 +7,44 @@ on:
   workflow_dispatch:
 
 jobs:
+  # The plugin's own code on every PHP version from 8.1 to 8.6, whatever Moodle supports: every file must compile
+  # without an error, a warning or a deprecation.
+  php-compat:
+    name: PHP ${{ matrix.php }} compatibility
+    runs-on: ubuntu-24.04
+    strategy:
+      fail-fast: false
+      matrix:
+        php: ['8.1', '8.2', '8.3', '8.4', '8.5', '8.6']
+    steps:
+      - name: Check out repository code
+        uses: actions/checkout@v4
+
+      - name: Setup PHP ${{ matrix.php }}
+        uses: shivammathur/setup-php@v2
+        with:
+          php-version: ${{ matrix.php }}
+          coverage: none
+
+      - name: Compile every file with all errors and deprecations reported
+        run: |
+          php -v | head -1
+          status=0
+          count=0
+          while IFS= read -r file; do
+            count=$((count + 1))
+            out=$(php -d error_reporting=-1 -d display_errors=1 -d display_startup_errors=1 -l "$file" 2>&1) || status=1
+            rest=$(printf '%s\n' "$out" | grep -v '^No syntax errors detected' | grep -v '^$' || true)
+            if [ -n "$rest" ]; then
+              echo "::error file=$file::$rest"
+              status=1
+            fi
+          done < <(git ls-files '*.php')
+          echo "$count files compiled"
+          exit $status
+
+  # Moodle with PHP 8.6 is not in this matrix: the packages Moodle 5.3 locks do not install on PHP 8.6 yet. Add
+  # {php: '8.6', moodle-branch: ...} when a Moodle release supports it; until then php-compat covers the plugin's code.
   test:
     runs-on: ubuntu-24.04
 
@@ -53,6 +91,7 @@ jobs:
           - {php: '8.4', moodle-branch: 'MOODLE_502_STABLE', database: 'mysqli', db-port: 3307}
           - {php: '8.3', moodle-branch: 'MOODLE_503_STABLE', database: 'mariadb', db-port: 3306}
           - {php: '8.4', moodle-branch: 'MOODLE_503_STABLE', database: 'pgsql', db-port: 5432}
+          - {php: '8.5', moodle-branch: 'MOODLE_503_STABLE', database: 'pgsql', db-port: 5432}
 
     steps:
       - name: Check out repository code
