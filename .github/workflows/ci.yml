@@ -43,12 +43,10 @@ jobs:
           echo "$count files compiled"
           exit $status
 
+  # Moodle with PHP 8.6 is not in this matrix: the packages Moodle 5.3 locks do not install on PHP 8.6 yet. Add
+  # {php: '8.6', moodle-branch: ...} when a Moodle release supports it; until then php-compat covers the plugin's code.
   test:
-    name: test (${{ matrix.php }}, ${{ matrix.moodle-branch }}, ${{ matrix.database }}${{ matrix.experimental && ', informational' || '' }})
     runs-on: ubuntu-24.04
-    # Moodle itself does not support PHP 8.6 yet (its own code raises deprecations there, which fail its test
-    # runner), so that job shows how far it gets without deciding the result.
-    continue-on-error: ${{ matrix.experimental == true }}
 
     services:
       postgres:
@@ -94,7 +92,6 @@ jobs:
           - {php: '8.3', moodle-branch: 'MOODLE_503_STABLE', database: 'mariadb', db-port: 3306}
           - {php: '8.4', moodle-branch: 'MOODLE_503_STABLE', database: 'pgsql', db-port: 5432}
           - {php: '8.5', moodle-branch: 'MOODLE_503_STABLE', database: 'pgsql', db-port: 5432}
-          - {php: '8.6', moodle-branch: 'MOODLE_503_STABLE', database: 'pgsql', db-port: 5432, experimental: true}
 
     steps:
       - name: Check out repository code
