@@ -52,11 +52,11 @@ installation, and the whole API is off until the administrator turns on the mast
 * **HTTPS** for the API (Site Manager refuses plain HTTP requests)
 * For the *Command-line scripts* permission only: *Path to PHP CLI* set in *Site administration › Server › System paths*
 
-What was tested (version 1.1.1):
+What was tested (the first row with version 1.2.0; the other rows with 1.1.1, whose tools 1.2.0 only makes stricter):
 
 | | How it was tested |
 |---|---|
-| Moodle 4.5 (4.5.17+), PostgreSQL 16, PHP 8.3 | The 42 PHPUnit tests; every tool through the MCP server and the REST API on a real site (a smoke test that creates, changes, undoes and deletes categories, courses, sections, activities, users, enrolments, groups, cohorts, role assignments, settings, plugin states, tasks, records and files); the admin screens and their forms; the default approval flow. |
+| Moodle 4.5 (4.5.17+), PostgreSQL 16, PHP 8.3 | The 60 PHPUnit tests; the attack tests of the 1.2.0 audit; every tool through the MCP server and the REST API on a real site (a smoke test that creates, changes, undoes and deletes categories, courses, sections, activities, users, enrolments, groups, cohorts, role assignments, settings, plugin states, tasks, records and files); the admin screens and their forms; the default approval flow. |
 | Moodle 5.0, PostgreSQL 16, PHP 8.3 | The same smoke test, and the admin screens with full developer debugging on. |
 | Moodle 5.3 (5.3.2+, the new `public/` folder layout), PostgreSQL 17, PHP 8.3 | The same smoke test (including the command-line scripts), and the admin screens with full developer debugging on: no notices, no warnings, no deprecations. |
 | Moodle 4.5 to 5.3 on PHP 8.1 to 8.4, PostgreSQL 17, MariaDB 11.4 and MySQL 8.4 | The GitHub workflow (`moodle-plugin-ci`): PHP lint, code checker, PHPDoc, validation, upgrade savepoints, PHPUnit, in 10 combinations that cover every Moodle version with its lowest and highest PHP and the three database families. |

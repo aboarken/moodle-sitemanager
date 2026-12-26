@@ -30,7 +30,6 @@ class backups {
     /** @var string Table */
     public const TABLE = 'local_sitemanager_backup';
 
-    /** @var string[] Tables whose change means the course cache must be rebuilt. */
     /** @var string[] Tables where undoing a creation deletes something that can hold other people's work by then. */
     public const DELETING_TABLES = ['course', 'course_categories', 'course_modules', 'course_sections', 'user', 'cohort',
         'groups'];
@@ -38,6 +37,7 @@ class backups {
     /** @var string Key, inside a backed-up record, of the list of columns the change touched. */
     private const CHANGED = '_sm_changed';
 
+    /** @var string[] Tables whose change means the course cache must be rebuilt. */
     private const COURSE_TABLES = ['course', 'course_sections', 'course_modules', 'course_format_options'];
 
     /**

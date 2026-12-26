@@ -56,7 +56,8 @@ class html {
             if (isset($data[$f])) {
                 $data[$f] = self::clean($data[$f]);
                 // A text that was cleaned as HTML is stored as HTML: the format it had before may be Markdown.
-                if (in_array($f, ['summary', 'description'], true) && !isset($data[$f . 'format']) && !settings::unfiltered_html()) {
+                $hasformat = in_array($f, ['summary', 'description'], true);
+                if ($hasformat && !isset($data[$f . 'format']) && !settings::unfiltered_html()) {
                     $data[$f . 'format'] = FORMAT_HTML;
                 }
             }

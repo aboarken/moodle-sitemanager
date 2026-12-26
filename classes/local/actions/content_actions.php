@@ -46,7 +46,7 @@ class content_actions extends base {
      */
     public function definitions(): array {
         $course = ['courseid' => self::int('Course id.')];
-        $sectiondata = self::obj('Fields: name, summary, summaryformat (0 Moodle, 1 HTML, 4 Markdown), visible (0/1).');
+        $sectiondata = self::obj('Fields: name, summary, summaryformat (0 Moodle, 1 HTML, 2 plain text), visible (0/1).');
         return [
             self::act(
                 'content_sections',

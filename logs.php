@@ -66,7 +66,7 @@ if ($restore && confirm_sesskey()) {
         backups::link_to_log($c->backupids, $logid);
         redirect($url, get_string('undone', 'local_sitemanager', $restore), null, \core\output\notification::NOTIFY_SUCCESS);
     } catch (api_exception $e) {
-        redirect($url, $e->getMessage(), null, \core\output\notification::NOTIFY_ERROR);
+        redirect($url, s($e->getMessage()), null, \core\output\notification::NOTIFY_ERROR);
     }
 }
 
@@ -114,7 +114,8 @@ if ($id) {
                 $b['restored'] ? get_string('yes') : get_string('no')];
         }
         echo html_writer::table($table);
-        if (is_siteadmin()) {
+        // What is undone already is not offered again.
+        if (is_siteadmin() && array_filter($undo, fn($b) => !$b['restored'])) {
             echo $OUTPUT->single_button(
                 new moodle_url($url, ['restore' => $id, 'sesskey' => sesskey()]),
                 get_string('undo_button', 'local_sitemanager'),

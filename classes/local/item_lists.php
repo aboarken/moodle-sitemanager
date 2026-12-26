@@ -58,7 +58,8 @@ class item_lists {
             case 'cohorts':
                 $out = [];
                 foreach ($DB->get_records('cohort', null, 'name', 'id, name, idnumber') as $c) {
-                    $out[(string) $c->id] = format_string($c->name) . ((string) $c->idnumber !== '' ? ' (' . s($c->idnumber) . ')' : '');
+                    $idnumber = (string) $c->idnumber !== '' ? ' (' . s($c->idnumber) . ')' : '';
+                    $out[(string) $c->id] = format_string($c->name) . $idnumber;
                 }
                 return $out;
             case 'components':

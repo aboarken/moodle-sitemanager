@@ -148,6 +148,7 @@ class files_actions extends base {
      * course permission limits categories, the course must be reachable).
      *
      * @param int $contextid
+     * @param caller $c
      * @return \context
      */
     private function context(int $contextid, caller $c): \context {
@@ -163,7 +164,7 @@ class files_actions extends base {
         // holds for the files too.
         $categoryid = 0;
         $coursecontext = $context->get_course_context(false);
-        if ($coursecontext && (int) $coursecontext->instanceid !== SITEID) {
+        if ($coursecontext && (int) $coursecontext->instanceid !== (int) SITEID) {
             $categoryid = (int) $DB->get_field('course', 'category', ['id' => $coursecontext->instanceid]);
         } else if ($context->contextlevel == CONTEXT_COURSECAT) {
             $categoryid = (int) $context->instanceid;
@@ -316,6 +317,7 @@ class files_actions extends base {
      * @return array
      */
     private function write(array $p, caller $c): array {
+        global $CFG;
         $context = $this->context((int) $p['contextid'], $c);
         $component = clean_param($p['component'], PARAM_COMPONENT);
         $filearea = clean_param($p['filearea'], PARAM_AREA);
@@ -332,6 +334,7 @@ class files_actions extends base {
             throw api_exception::make(400, 'invalid_parameter', (object) ['name' => 'filename', 'type' => 'file name']);
         }
         $ext = strtolower(pathinfo($filename, PATHINFO_EXTENSION));
+        require_once($CFG->libdir . '/filelib.php');
         $mimetype = (string) mimeinfo('type', $filename);
         if (
             in_array($ext, self::BLOCKED_EXTENSIONS, true) || str_starts_with($filename, '.')

@@ -267,7 +267,7 @@ Create a course category. A top-level category needs the permission without a li
 
 | Parameter | Type | Required | Description |
 |---|---|---|---|
-| `data` | object | yes | Fields: name, idnumber, description, descriptionformat (0 Moodle, 1 HTML, 4 Markdown), parent (category id, 0 = top level), visible (0/1). |
+| `data` | object | yes | Fields: name, idnumber, description, descriptionformat (0 Moodle, 1 HTML, 2 plain text), parent (category id, 0 = top level), visible (0/1). |
 | `dry_run` | boolean |  | Return exactly what would change, without changing anything. |
 | `confirm` | string |  | Confirmation code returned by the first call, for changes that need two-step confirmation. |
 
@@ -285,7 +285,7 @@ Change a course category (only the fields you send). Moving it needs the new par
 | Parameter | Type | Required | Description |
 |---|---|---|---|
 | `id` | integer | yes | Category id. |
-| `data` | object | yes | Fields: name, idnumber, description, descriptionformat (0 Moodle, 1 HTML, 4 Markdown), parent (category id, 0 = top level), visible (0/1). |
+| `data` | object | yes | Fields: name, idnumber, description, descriptionformat (0 Moodle, 1 HTML, 2 plain text), parent (category id, 0 = top level), visible (0/1). |
 | `dry_run` | boolean |  | Return exactly what would change, without changing anything. |
 | `confirm` | string |  | Confirmation code returned by the first call, for changes that need two-step confirmation. |
 
@@ -427,7 +427,7 @@ Change a section of a course (only the fields you send).
 |---|---|---|---|
 | `courseid` | integer | yes | Course id. |
 | `section` | integer | yes | Section number (0 is the general section). |
-| `data` | object | yes | Fields: name, summary, summaryformat (0 Moodle, 1 HTML, 4 Markdown), visible (0/1). |
+| `data` | object | yes | Fields: name, summary, summaryformat (0 Moodle, 1 HTML, 2 plain text), visible (0/1). |
 | `dry_run` | boolean |  | Return exactly what would change, without changing anything. |
 | `confirm` | string |  | Confirmation code returned by the first call, for changes that need two-step confirmation. |
 
@@ -446,7 +446,7 @@ Add a section to a course, at the end or at a position.
 |---|---|---|---|
 | `courseid` | integer | yes | Course id. |
 | `position` | integer |  | Section number where it goes (default: at the end). |
-| `data` | object |  | Fields: name, summary, summaryformat (0 Moodle, 1 HTML, 4 Markdown), visible (0/1). |
+| `data` | object |  | Fields: name, summary, summaryformat (0 Moodle, 1 HTML, 2 plain text), visible (0/1). |
 | `dry_run` | boolean |  | Return exactly what would change, without changing anything. |
 | `confirm` | string |  | Confirmation code returned by the first call, for changes that need two-step confirmation. |
 

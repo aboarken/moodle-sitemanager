@@ -559,7 +559,9 @@ class gateway {
         if (is_string($value) && in_array('string', $types, true) && count(array_diff($types, ['null'])) > 1) {
             // Several types are allowed and text is one of them: text stays as it was written ("007", "1.10", "no").
             $value = (string) $value;
-        } else if (in_array('integer', $types, true) && (is_int($value) || (is_string($value) && preg_match('/^-?\d+$/', $value)))) {
+        } else if (
+            in_array('integer', $types, true) && (is_int($value) || (is_string($value) && preg_match('/^-?\d+$/', $value)))
+        ) {
             $value = (int) $value;
         } else if (in_array('number', $types, true) && is_numeric($value)) {
             $value = $value + 0;

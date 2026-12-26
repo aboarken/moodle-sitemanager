@@ -47,6 +47,28 @@ Please open a private security advisory on GitHub (*Security › Report a vulner
 | Database | Reads and changes records of every table that is not protected. This bypasses Moodle's own rules: treat it as administrator access. Always needs approval. |
 | Command-line scripts | Runs a fixed list of Moodle's maintenance scripts; `scheduled_task --execute` and `adhoc_task --execute` run any task now. Always needs approval. |
 
+## Audit of version 1.1.1
+
+Version 1.2.0 is the result of a second audit (four independent code reviews and attack tests against a live Moodle 4.5
+site). With the named permission turned on, an assistant could do more than intended in 1.1.1; each item below is
+fixed in 1.2.0 and has a test (`tests/audit_120_test.php`).
+
+| Permission | What was possible before 1.2.0 |
+|---|---|
+| Database | Write a record that makes Moodle load a file of the caller's choice (`tag_area`, `portfolio_tempdata`), or break every page (`user_info_field`); put any account into a cohort, group or enrolment; on MySQL and MariaDB possibly name the manager role as `0.5`. |
+| Command-line scripts | Read every query a task runs, with its values (`--showsql`); run any scheduled task whatever the *Scheduled tasks* permission said. |
+| Files | Upload an HTML or JavaScript file that a browser runs from the site's address; read course backups; reach the files of courses outside the categories other permissions were limited to. |
+| Course content | Store a script in the JavaScript template of a Database activity; store a `javascript:` link by choosing Markdown as the text format. |
+| Cohorts | Run a script in the administrator's browser on the Permissions screen, through a cohort's ID number. |
+| Site settings | Put a `javascript:` link into the main menu of every page (`custommenuitems`). |
+| Cache | Reset its own rate limit by purging all caches. |
+| Any with Undo | Delete a course, user or category it had created earlier, with everything added since, without the confirmation a delete needs; with *Course categories* only, delete courses by moving them into a category it created and undoing the creation; put a stale record back over what others changed since; undo outside the limits of its permission. |
+| Any with approval | Use an approved code for a different change when the parameters could not be written as JSON; use one code twice with two requests at once; get a harmless request approved and make it harmful before using the code. |
+| Role assignments | Give a role on the front page. |
+| Any (a valid token) | Fill the activity log through the REST API while the API was off. |
+
+What this audit did not change is listed at the end of the 1.2.0 section of CHANGELOG.md.
+
 ## Audit of version 1.1.0
 
 Version 1.1.0 is the result of a security audit of 1.0.1 (a code review and attack tests against a live Moodle 5.3 site).

@@ -156,9 +156,10 @@ class cli_actions extends base {
         [$file, , $allowed] = self::SCRIPTS[$key];
         $options = (array) ($p['options'] ?? []);
         $args = self::arguments($options, $allowed);
-        if ($key === 'scheduled_task' && isset($options['execute']) && is_string($options['execute']) && $options['execute'] !== '') {
+        $execute = $options['execute'] ?? null;
+        if ($key === 'scheduled_task' && is_string($execute) && $execute !== '') {
             // Running a scheduled task now is a change of that task: the Scheduled tasks permission decides, with its limit.
-            $this->gateway->require_item($c, 'tasks', features::WRITE, '\\' . ltrim($options['execute'], '\\'));
+            $this->gateway->require_item($c, 'tasks', features::WRITE, '\\' . ltrim($execute, '\\'));
         }
         $php = self::php();
         if ($php === null) {

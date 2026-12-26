@@ -67,7 +67,7 @@ class protected_list {
 
     /** @var string[] Columns whose values are never shown. */
     public const COLUMN_PATTERN = '/(password|secret|token|privatekey|private_key|salt|sesskey|apikey|api_key|^key$|credential'
-        . '|pass$|accesskey|datakey|^configdata$|^customdata$|pushid)/i';
+        . '|pass$|accesskey|datakey|^configdata$|^customdata$|pushid|enrolmentkey|hacpsession|^sid$)/i';
 
     /** @var string[] Core settings that no permission may read or change. */
     public const SETTINGS = ['siteadmins', 'passwordsaltmain', 'auth', 'registerauth', 'authpreventaccountcreation',
