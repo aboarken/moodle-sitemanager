@@ -20,6 +20,7 @@ use local_sitemanager\local\activity_log;
 use local_sitemanager\local\api_exception;
 use local_sitemanager\local\backups;
 use local_sitemanager\local\caller;
+use local_sitemanager\local\config_index;
 use local_sitemanager\local\features;
 use local_sitemanager\local\item_lists;
 use local_sitemanager\local\mcp\server;
@@ -96,7 +97,8 @@ class system_actions extends base {
                 ['id' => self::int('Log id of the change to undo.')],
                 ['id'],
                 fn(array $p, caller $c) => $this->restore((int) $p['id'], $c),
-                ['confirm' => fn(array $p, caller $c) => $this->undo_needs_approval((int) $p['id'], $c), 'target' => 'id']
+                ['confirm' => fn(array $p, caller $c) => $this->undo_needs_approval((int) $p['id'], $c), 'target' => 'id',
+                    'confirmlocked' => true]
             ),
         ];
     }
@@ -130,8 +132,120 @@ class system_actions extends base {
         if (!features::exists($feature)) {
             return false;
         }
-        return features::always_approval($feature)
-            || $this->gateway->permissions->approval($c->roles, $feature) === features::APPROVAL_ALL;
+        if (
+            features::always_approval($feature)
+                || $this->gateway->permissions->approval($c->roles, $feature) === features::APPROVAL_ALL
+        ) {
+            return true;
+        }
+        // Undoing a creation deletes what was created, with everything added to it since: confirmed like a delete.
+        [$in, $params] = $DB->get_in_or_equal(backups::DELETING_TABLES, SQL_PARAMS_NAMED);
+        return $DB->record_exists_select(
+            backups::TABLE,
+            "logid = :logid AND kind = 'created' AND restored = 0 AND tablename $in",
+            $params + ['logid' => $id]
+        );
+    }
+
+    /**
+     * What the caller's permission is limited to is checked again for everything an undo touches, as it is now and as
+     * it was: a course moved out of reach since, or a limit made narrower since, is not undone.
+     *
+     * @param int $logid
+     * @param string $feature Permission of the change that is undone
+     * @param caller $c
+     */
+    private function check_limits(int $logid, string $feature, caller $c): void {
+        global $DB;
+        foreach ($DB->get_records(backups::TABLE, ['logid' => $logid]) as $b) {
+            $level = $b->kind === 'created' ? features::MODIFY : features::WRITE;
+            if ($b->kind === 'config') {
+                if ($feature === 'config') {
+                    $entry = config_index::find($b->name, $b->plugin === '' ? 'core' : $b->plugin);
+                    $this->gateway->require_item($c, 'config', $level, (string) ($entry['page'] ?? ''));
+                }
+                continue;
+            }
+            $table = (string) $b->tablename;
+            $old = $b->data === null ? [] : (array) json_decode($b->data, true);
+            $now = (array) ($DB->get_record($table, ['id' => $b->recordid]) ?: []);
+            if ($feature === 'database') {
+                $this->gateway->require_item($c, 'database', $level, $table);
+                continue;
+            }
+            if ($feature === 'tasks' && $table === 'task_scheduled') {
+                foreach (array_filter([$old['classname'] ?? null, $now['classname'] ?? null]) as $classname) {
+                    $this->gateway->require_item($c, 'tasks', $level, (string) $classname);
+                }
+                continue;
+            }
+            if ($feature === 'cohorts') {
+                $cohortid = $table === 'cohort' ? (int) $b->recordid : (int) ($old['cohortid'] ?? $now['cohortid'] ?? 0);
+                if ($cohortid) {
+                    $this->gateway->require_item($c, 'cohorts', $level, (string) $cohortid);
+                }
+                continue;
+            }
+            if ($feature === 'users' && $table === 'user') {
+                foreach (array_filter([$old['auth'] ?? null, $now['auth'] ?? null]) as $auth) {
+                    $this->gateway->require_item($c, 'users', $level, (string) $auth, 'auth ' . $auth);
+                }
+                continue;
+            }
+            if (features::kind($feature) !== 'categories') {
+                continue;
+            }
+            // Categories, courses, content, enrolments and groups: the category the record is in, now and before.
+            foreach ([$old, $now] as $row) {
+                $categoryid = self::category_of($table, (int) $b->recordid, $row);
+                if ($categoryid > 0) {
+                    $this->gateway->require_category($c, $feature, $level, $categoryid);
+                }
+            }
+            if ($table === 'course_categories' && $b->kind === 'created' && $now) {
+                // A category that holds courses or categories by now is not deleted by an undo.
+                if (
+                    $DB->record_exists('course', ['category' => $b->recordid])
+                        || $DB->record_exists('course_categories', ['parent' => $b->recordid])
+                ) {
+                    throw api_exception::make(409, 'undo_not_empty', 'category ' . $b->recordid);
+                }
+            }
+        }
+    }
+
+    /**
+     * The course category a backed-up record belongs to (0 when it has none).
+     *
+     * @param string $table
+     * @param int $id
+     * @param array $row
+     * @return int
+     */
+    private static function category_of(string $table, int $id, array $row): int {
+        global $DB;
+        if (!$row) {
+            return 0;
+        }
+        if ($table === 'course_categories') {
+            return $id;
+        }
+        if ($table === 'course') {
+            return (int) ($row['category'] ?? 0);
+        }
+        $courseid = (int) ($row['course'] ?? $row['courseid'] ?? 0);
+        if (!$courseid && $table === 'user_enrolments' && !empty($row['enrolid'])) {
+            $courseid = (int) $DB->get_field('enrol', 'courseid', ['id' => $row['enrolid']]);
+        }
+        if (!$courseid && $table === 'groups_members' && !empty($row['groupid'])) {
+            $courseid = (int) $DB->get_field('groups', 'courseid', ['id' => $row['groupid']]);
+        }
+        if (!$courseid && $table === 'role_assignments' && !empty($row['contextid'])) {
+            $context = \context::instance_by_id((int) $row['contextid'], IGNORE_MISSING);
+            $coursecontext = $context ? $context->get_course_context(false) : false;
+            $courseid = $coursecontext ? (int) $coursecontext->instanceid : 0;
+        }
+        return $courseid ? (int) $DB->get_field('course', 'category', ['id' => $courseid]) : 0;
     }
 
     /**
@@ -153,6 +267,7 @@ class system_actions extends base {
         $this->gateway->require_feature($c, $r->feature, $deletes ? features::MODIFY : features::WRITE);
         // The undo is logged under the permission of the change it undoes, so undoing it again is checked the same way.
         $c->logfeature = (string) $r->feature;
+        $this->check_limits($id, (string) $r->feature, $c);
         $done = backups::restore_log($id, $c, (string) $r->feature);
         return ['log_id' => $id, 'restored' => $done, 'dry_run' => $c->dryrun];
     }

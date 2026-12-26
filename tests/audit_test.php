@@ -45,22 +45,6 @@ require_once(__DIR__ . '/generator_trait.php');
 final class audit_test extends \advanced_testcase {
     use generator_trait;
 
-    /**
-     * Run a change that needs confirmation: the first call gives the code, the second uses it.
-     *
-     * @param \local_sitemanager\local\caller $c
-     * @param string $action
-     * @param array $params
-     * @return array
-     */
-    private function run_confirmed($c, string $action, array $params): array {
-        $first = $this->run_action($c, $action, $params);
-        if (empty($first['confirmation_required'])) {
-            return $first;
-        }
-        return $this->run_action($c, $action, $params + ['confirm' => $first['confirm_code']]);
-    }
-
     public function test_security_settings_pages_are_protected(): void {
         $this->resetAfterTest();
         [$user] = $this->make_assistant(['config' => features::WRITE]);
@@ -116,10 +100,15 @@ final class audit_test extends \advanced_testcase {
         $manager = (int) $DB->get_field('role', 'id', ['shortname' => 'manager']);
         $student = (int) $DB->get_field('role', 'id', ['shortname' => 'student']);
         $row = ['enrol' => 'self', 'courseid' => (int) $course->id, 'status' => 1];
-        $this->assertSame('protected_role', $this->run_confirmed($c, 'db_insert', ['table' => 'enrol',
-            'data' => $row + ['roleid' => $manager]])['error']['code']);
-        $this->assertTrue($this->run_confirmed($c, 'db_insert', ['table' => 'enrol',
-            'data' => $row + ['roleid' => $student]])['ok']);
+        // Enrolment methods are read, never written, by the database tool; a record elsewhere cannot name a protected role.
+        $this->assertSame('read_only_table', $this->run_confirmed($c, 'db_insert', ['table' => 'enrol',
+            'data' => $row + ['roleid' => $student]])['error']['code']);
+        $this->assertTrue($this->run_action($c, 'db_select', ['table' => 'enrol'])['ok']);
+        $names = ['contextid' => (int) \context_course::instance($course->id)->id, 'name' => 'Boss'];
+        $this->assertSame('protected_role', $this->run_confirmed($c, 'db_insert', ['table' => 'role_names',
+            'data' => $names + ['roleid' => $manager]])['error']['code']);
+        $this->assertTrue($this->run_confirmed($c, 'db_insert', ['table' => 'role_names',
+            'data' => $names + ['roleid' => $student]])['ok']);
         // The checked name is the one that is used, and bad conditions are refused, not passed to the database.
         $this->assertTrue($this->run_action($c, 'db_select', ['table' => ' COURSE ', 'limit' => 1])['ok']);
         $this->assertSame('invalid_parameter', $this->run_action($c, 'db_select', ['table' => 'course',

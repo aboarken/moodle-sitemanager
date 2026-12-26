@@ -43,23 +43,43 @@ class rate_limiter {
     public const FAILED_LIMIT = 20;
 
     /**
-     * Count one more request under a key in the current minute.
+     * Count one request and return how many were counted in this minute.
+     *
+     * The counters are records, not a cache: whoever is counted cannot empty them, and the count is one statement, so
+     * requests that arrive together are all counted.
      *
      * @param string $key
      * @param int|null $now
-     * @return int How many so far this minute
+     * @return int
      */
     public static function count(string $key, ?int $now = null): int {
-        $now = $now ?? time();
-        $window = intdiv($now, 60);
-        $cache = \cache::make('local_sitemanager', 'ratelimit');
-        $entry = $cache->get($key);
-        if (!is_array($entry) || ($entry['w'] ?? -1) !== $window) {
-            $entry = ['w' => $window, 'n' => 0];
+        global $DB;
+        $minute = intdiv($now ?? time(), 60);
+        $bucket = strlen($key) > 64 ? hash('sha256', $key) : $key;
+        $table = 'local_sitemanager_rate';
+        if (!$DB->record_exists($table, ['bucket' => $bucket])) {
+            try {
+                $DB->insert_record($table, (object) ['bucket' => $bucket, 'slot' => $minute, 'hits' => 1]);
+                return 1;
+            } catch (\dml_exception $e) {
+                // Another request made the counter at the same moment: count on it below.
+                unset($e);
+            }
         }
-        $entry['n']++;
-        $cache->set($key, $entry);
-        return $entry['n'];
+        // A new minute starts at one; within the minute, one more.
+        $DB->execute(
+            "UPDATE {" . $table . "} SET hits = CASE WHEN slot = :m1 THEN hits + 1 ELSE 1 END, slot = :m2 WHERE bucket = :b",
+            ['m1' => $minute, 'm2' => $minute, 'b' => $bucket]
+        );
+        return (int) $DB->get_field($table, 'hits', ['bucket' => $bucket]);
+    }
+
+    /**
+     * Delete counters of past minutes.
+     */
+    public static function prune(): void {
+        global $DB;
+        $DB->delete_records_select('local_sitemanager_rate', 'slot < :m', ['m' => intdiv(time(), 60) - 5]);
     }
 
     /**

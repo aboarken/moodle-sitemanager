@@ -41,7 +41,13 @@ class confirmations {
     public static function params_hash(array $params): string {
         unset($params['confirm'], $params['dry_run']);
         $params = self::sort($params);
-        return hash('sha256', json_encode($params, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE));
+        try {
+            $json = json_encode($params, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE | JSON_THROW_ON_ERROR);
+        } catch (\JsonException $e) {
+            // Parameters that cannot be written down cannot be confirmed: every such set would look the same.
+            throw api_exception::make(400, 'invalid_parameter', (object) ['name' => 'parameters', 'type' => 'valid JSON values']);
+        }
+        return hash('sha256', $json);
     }
 
     /**
@@ -85,11 +91,34 @@ class confirmations {
         $code = self::new_code();
         $expires = time() + settings::confirmation_ttl();
         unset($params['confirm'], $params['dry_run']);
+        $hash = self::params_hash($params);
+        // The same request asked again while it waits for approval takes the place of the first: one line on the
+        // Approvals screen and one alert, however often it is repeated.
+        $waiting = $mode === settings::MODE_CODE ? null : $DB->get_record_select(
+            self::TABLE,
+            "userid = :userid AND action = :action AND paramshash = :hash AND status = 'pending' AND timeexpires > :now",
+            ['userid' => $caller->userid, 'action' => $action, 'hash' => $hash, 'now' => time()],
+            '*',
+            IGNORE_MULTIPLE
+        );
+        if ($waiting) {
+            $DB->update_record(self::TABLE, (object) ['id' => $waiting->id, 'codehash' => hash('sha256', $code),
+                'summary' => \core_text::substr($summary, 0, 60000), 'timeexpires' => $expires]);
+            return new api_exception(202, 'approval_required', get_string('err_approval_required', 'local_sitemanager'), [
+                'confirmation_required' => true,
+                'confirm_code' => $code,
+                'expires_at' => gmdate('c', $expires),
+                'summary' => $summary,
+                'request_id' => (int) $waiting->id,
+                'approval_required' => true,
+                'approve_at' => (new \moodle_url('/local/sitemanager/approvals.php'))->out(false),
+            ]);
+        }
         $id = $DB->insert_record(self::TABLE, (object) [
             'userid' => $caller->userid,
             'action' => $action,
             'feature' => $caller->feature,
-            'paramshash' => self::params_hash($params),
+            'paramshash' => $hash,
             'params' => json_encode(secret_mask::mask($params), JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE),
             'summary' => \core_text::substr($summary, 0, 60000),
             'codehash' => hash('sha256', $code),
@@ -129,9 +158,10 @@ class confirmations {
      * @param string $action
      * @param array $params
      * @param string $code
+     * @param string|null $summary What a dry run of the request shows now
      * @return int
      */
-    public static function consume(caller $caller, string $action, array $params, string $code): int {
+    public static function consume(caller $caller, string $action, array $params, string $code, ?string $summary = null): int {
         global $DB;
         $code = strtoupper(trim($code));
         $row = $DB->get_record(self::TABLE, ['userid' => $caller->userid, 'codehash' => hash('sha256', $code)]);
@@ -154,13 +184,24 @@ class confirmations {
             default:
                 throw api_exception::make(403, 'confirm_used');
         }
+        // What was confirmed is what a dry run showed then. When the same request would do something else by now (more
+        // records, a category that has courses in it since), the code is void and the request must be confirmed again.
+        if ($summary !== null && \core_text::substr($summary, 0, 60000) !== (string) $row->summary) {
+            $DB->set_field(self::TABLE, 'status', 'expired', ['id' => $row->id]);
+            throw api_exception::make(409, 'confirm_changed');
+        }
         // Only one request may use the code, even when two arrive at once.
-        $DB->execute(
-            "UPDATE {" . self::TABLE . "} SET status = 'used' WHERE id = :id AND status = 'approved'",
-            ['id' => $row->id]
-        );
-        if ($DB->get_field(self::TABLE, 'status', ['id' => $row->id]) !== 'used') {
+        $lock = \core\lock\lock_config::get_lock_factory('local_sitemanager')->get_lock('confirm' . $row->id, 10);
+        if (!$lock) {
             throw api_exception::make(403, 'confirm_used');
+        }
+        try {
+            if ($DB->get_field(self::TABLE, 'status', ['id' => $row->id]) !== 'approved') {
+                throw api_exception::make(403, 'confirm_used');
+            }
+            $DB->set_field(self::TABLE, 'status', 'used', ['id' => $row->id]);
+        } finally {
+            $lock->release();
         }
         return (int) $row->id;
     }

@@ -92,4 +92,20 @@ trait generator_trait {
         $body['_status'] = $response->status;
         return $body;
     }
+
+    /**
+     * Run a change that needs confirmation: the first call gives the code, the second uses it.
+     *
+     * @param caller $c
+     * @param string $action
+     * @param array $params
+     * @return array
+     */
+    protected function run_confirmed(caller $c, string $action, array $params): array {
+        $first = $this->run_action($c, $action, $params);
+        if (empty($first['confirmation_required'])) {
+            return $first;
+        }
+        return $this->run_action($c, $action, $params + ['confirm' => $first['confirm_code']]);
+    }
 }

@@ -38,7 +38,7 @@ class categories_actions extends base {
      * @return array
      */
     public function definitions(): array {
-        $data = self::obj('Fields: name, idnumber, description, descriptionformat (0 Moodle, 1 HTML, 4 Markdown), '
+        $data = self::obj('Fields: name, idnumber, description, descriptionformat (0 Moodle, 1 HTML, 2 plain text), '
             . 'parent (category id, 0 = top level), visible (0/1).');
         return [
             self::act(

@@ -31,6 +31,9 @@ class gateway {
     /** @var int Refusals in a row that send an alert. */
     public const REFUSAL_ALERT = 10;
 
+    /** @var int Deepest nesting of a parameter. */
+    public const MAX_DEPTH = 20;
+
     /** @var permissions Permissions per role */
     public readonly permissions $permissions;
 
@@ -352,7 +355,13 @@ class gateway {
                     if ($caller->confirm === null) {
                         throw confirmations::create($caller, $def->name, $params, $this->summary($def, $params, $caller));
                     }
-                    $confirmid = confirmations::consume($caller, $def->name, $params, $caller->confirm);
+                    $confirmid = confirmations::consume(
+                        $caller,
+                        $def->name,
+                        $params,
+                        $caller->confirm,
+                        $this->summary($def, $params, $caller)
+                    );
                 }
             }
 
@@ -494,6 +503,7 @@ class gateway {
             if (!isset($props[$key])) {
                 throw api_exception::make(400, 'unknown_parameter', $key);
             }
+            self::check_value($key, $value);
             $out[$key] = self::coerce($key, $value, (array) $props[$key]);
         }
         foreach ($schema['required'] ?? [] as $req) {
@@ -502,6 +512,34 @@ class gateway {
             }
         }
         return $out;
+    }
+
+    /**
+     * Refuse values that cannot be written down the same way twice: text that is not UTF-8, numbers that are not
+     * finite, and nesting without end. A confirmation is bound to the exact parameters, so they must be exact.
+     *
+     * @param string $key Name of the parameter, for the message
+     * @param mixed $value
+     * @param int $depth
+     */
+    private static function check_value(string $key, mixed $value, int $depth = 0): void {
+        $bad = null;
+        if ($depth > self::MAX_DEPTH) {
+            $bad = 'at most ' . self::MAX_DEPTH . ' levels';
+        } else if (is_string($value) && (!mb_check_encoding($value, 'UTF-8') || str_contains($value, "\0"))) {
+            $bad = 'valid UTF-8 text';
+        } else if (is_float($value) && !is_finite($value)) {
+            $bad = 'finite number';
+        }
+        if ($bad !== null) {
+            throw api_exception::make(400, 'invalid_parameter', (object) ['name' => $key, 'type' => $bad]);
+        }
+        if (is_array($value)) {
+            foreach ($value as $k => $v) {
+                self::check_value($key, (string) $k, $depth + 1);
+                self::check_value($key, $v, $depth + 1);
+            }
+        }
     }
 
     /**
@@ -518,7 +556,12 @@ class gateway {
         if ($value === null && in_array('null', $types, true)) {
             return null;
         }
-        if (in_array('integer', $types, true) && (is_int($value) || (is_string($value) && preg_match('/^-?\d+$/', $value)))) {
+        if (is_string($value) && in_array('string', $types, true) && count(array_diff($types, ['null'])) > 1) {
+            // Several types are allowed and text is one of them: text stays as it was written ("007", "1.10", "no").
+            $value = (string) $value;
+        } else if (
+            in_array('integer', $types, true) && (is_int($value) || (is_string($value) && preg_match('/^-?\d+$/', $value)))
+        ) {
             $value = (int) $value;
         } else if (in_array('number', $types, true) && is_numeric($value)) {
             $value = $value + 0;

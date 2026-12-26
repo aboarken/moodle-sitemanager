@@ -98,7 +98,7 @@ class roles_actions extends base {
      */
     private static function context(array $p): \context {
         if (!empty($p['courseid'])) {
-            if ((int) $p['courseid'] === SITEID) {
+            if ((int) $p['courseid'] === (int) SITEID) {
                 throw api_exception::make(403, 'site_course');
             }
             $ctx = \context_course::instance((int) $p['courseid'], IGNORE_MISSING);
@@ -114,6 +114,10 @@ class roles_actions extends base {
         }
         if (!in_array((int) $ctx->contextlevel, [CONTEXT_SYSTEM, CONTEXT_COURSECAT, CONTEXT_COURSE], true)) {
             throw api_exception::make(400, 'invalid_context');
+        }
+        if ((int) $ctx->contextlevel === CONTEXT_COURSE && (int) $ctx->instanceid === (int) SITEID) {
+            // The front page is reached by its context id too.
+            throw api_exception::make(403, 'site_course');
         }
         return $ctx;
     }

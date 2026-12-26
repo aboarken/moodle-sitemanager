@@ -29,6 +29,29 @@
  * @return bool
  */
 function xmldb_local_sitemanager_upgrade($oldversion) {
-    // Upgrade steps of later versions go here.
+    global $DB;
+    $dbman = $DB->get_manager();
+
+    if ($oldversion < 2026122600) {
+        // The rate limit is counted in a table: a cache can be purged by the one who is counted.
+        $table = new xmldb_table('local_sitemanager_rate');
+        $table->add_field('id', XMLDB_TYPE_INTEGER, '10', null, XMLDB_NOTNULL, XMLDB_SEQUENCE, null);
+        $table->add_field('bucket', XMLDB_TYPE_CHAR, '64', null, XMLDB_NOTNULL, null, null);
+        $table->add_field('slot', XMLDB_TYPE_INTEGER, '10', null, XMLDB_NOTNULL, null, '0');
+        $table->add_field('hits', XMLDB_TYPE_INTEGER, '10', null, XMLDB_NOTNULL, null, '0');
+        $table->add_key('primary', XMLDB_KEY_PRIMARY, ['id']);
+        $table->add_index('bucket', XMLDB_INDEX_UNIQUE, ['bucket']);
+        if (!$dbman->table_exists($table)) {
+            $dbman->create_table($table);
+        }
+
+        // Names of settings can be as long as Moodle allows.
+        $table = new xmldb_table('local_sitemanager_backup');
+        $field = new xmldb_field('name', XMLDB_TYPE_CHAR, '255', null, XMLDB_NOTNULL, null, null, 'plugin');
+        $dbman->change_field_precision($table, $field);
+
+        upgrade_plugin_savepoint(true, 2026122600, 'local', 'sitemanager');
+    }
+
     return true;
 }

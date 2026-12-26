@@ -44,9 +44,9 @@ class cli_actions extends base {
             'Repair calendar events whose activity is gone.', ['fix']],
         'fix_deleted_users' => ['admin/cli/fix_deleted_users.php', 'Finish the deletion of half-deleted users.', []],
         'scheduled_task' => ['admin/cli/scheduled_task.php', 'List scheduled tasks or run one now (--execute=\\\\class\\\\name).',
-            ['list', 'execute', 'showsql', 'showdebugging', 'force']],
+            ['list', 'execute', 'force']],
         'adhoc_task' => ['admin/cli/adhoc_task.php', 'Run waiting ad hoc tasks (--execute) or one by id (--id=).',
-            ['execute', 'id', 'classname', 'showsql', 'showdebugging', 'failed', 'force']],
+            ['execute', 'id', 'classname', 'failed', 'force']],
         'build_theme_css' => ['admin/cli/build_theme_css.php', 'Build the CSS of themes (--themes=boost,classic).', ['themes']],
     ];
 
@@ -154,7 +154,13 @@ class cli_actions extends base {
         $key = $p['script'];
         $this->gateway->require_item($c, 'cli', features::WRITE, $key);
         [$file, , $allowed] = self::SCRIPTS[$key];
-        $args = self::arguments((array) ($p['options'] ?? []), $allowed);
+        $options = (array) ($p['options'] ?? []);
+        $args = self::arguments($options, $allowed);
+        $execute = $options['execute'] ?? null;
+        if ($key === 'scheduled_task' && is_string($execute) && $execute !== '') {
+            // Running a scheduled task now is a change of that task: the Scheduled tasks permission decides, with its limit.
+            $this->gateway->require_item($c, 'tasks', features::WRITE, '\\' . ltrim($execute, '\\'));
+        }
         $php = self::php();
         if ($php === null) {
             throw api_exception::make(409, 'no_php_cli');

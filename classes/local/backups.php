@@ -30,6 +30,13 @@ class backups {
     /** @var string Table */
     public const TABLE = 'local_sitemanager_backup';
 
+    /** @var string[] Tables where undoing a creation deletes something that can hold other people's work by then. */
+    public const DELETING_TABLES = ['course', 'course_categories', 'course_modules', 'course_sections', 'user', 'cohort',
+        'groups'];
+
+    /** @var string Key, inside a backed-up record, of the list of columns the change touched. */
+    private const CHANGED = '_sm_changed';
+
     /** @var string[] Tables whose change means the course cache must be rebuilt. */
     private const COURSE_TABLES = ['course', 'course_sections', 'course_modules', 'course_format_options'];
 
@@ -135,6 +142,22 @@ class backups {
             return;
         }
         [$in, $params] = $DB->get_in_or_equal($ids, SQL_PARAMS_NAMED);
+        // Note which columns the change touched, so that an undo puts back those and leaves alone what others changed since.
+        foreach ($DB->get_records_select(self::TABLE, "id $in AND kind = 'record' AND logid = 0", $params) as $b) {
+            $old = (array) json_decode((string) $b->data, true);
+            $now = $DB->get_record($b->tablename, ['id' => $b->recordid]);
+            if (!$old || !$now || array_key_exists(self::CHANGED, $old)) {
+                continue;
+            }
+            $changed = [];
+            foreach ((array) $now as $column => $value) {
+                if (array_key_exists($column, $old) && (string) $old[$column] !== (string) $value) {
+                    $changed[] = $column;
+                }
+            }
+            $old[self::CHANGED] = $changed;
+            $DB->set_field(self::TABLE, 'data', json_encode($old), ['id' => $b->id]);
+        }
         $DB->set_field_select(self::TABLE, 'logid', $logid, "id $in", $params);
     }
 
@@ -208,6 +231,10 @@ class backups {
         }
         foreach ($rows as $b) {
             if ($b->kind === 'config') {
+                if ($feature === 'maintenance' && $b->plugin === '' && str_starts_with($b->name, 'maintenance_')) {
+                    // Maintenance mode is protected from the Site settings tool, not from its own undo.
+                    continue;
+                }
                 $entry = config_index::find($b->name, $b->plugin === '' ? 'core' : $b->plugin);
                 if (protected_list::is_protected_setting($b->name, $b->plugin, $entry['page'] ?? '')) {
                     throw api_exception::make(403, 'protected_setting', ($b->plugin ?: 'core') . '/' . $b->name);
@@ -269,6 +296,11 @@ class backups {
         $restored = 0;
         $transaction = $caller->dryrun ? null : $DB->start_delegated_transaction();
         foreach ($rows as $b) {
+            if ((int) $b->restored > 0) {
+                $done[] = ['record' => $b->kind === 'config' ? (($b->plugin ?: 'core') . '/' . $b->name)
+                    : ($b->tablename . '#' . $b->recordid), 'undo' => 'skipped', 'reason' => 'already undone'];
+                continue;
+            }
             if ($b->kind === 'config') {
                 $done[] = ['config' => ($b->plugin ?: 'core') . '/' . $b->name, 'undo' => 'restore'];
                 $restored++;
@@ -302,6 +334,8 @@ class backups {
                 continue;
             }
             $row = (object) json_decode($b->data, true);
+            $changed = isset($row->{self::CHANGED}) ? (array) $row->{self::CHANGED} : null;
+            unset($row->{self::CHANGED});
             if (!$exists && ($b->kind !== 'deleted' || in_array($table, self::ENTITY_TABLES, true))) {
                 // It was deleted since: a bare record without what belongs to it would be broken.
                 $done[] = ['record' => $target, 'undo' => 'skipped', 'reason' => 'no longer exists'];
@@ -313,7 +347,8 @@ class backups {
             }
             $done[] = ['record' => $target, 'undo' => $exists ? 'restore' : 'insert'];
             $restored++;
-            if (in_array($table, self::COURSE_TABLES, true)) {
+            if (in_array($table, self::COURSE_TABLES, true) || isset($row->course)) {
+                // Also the table of an activity type (page, forum…): its record names its course.
                 $courses[] = $table === 'course' ? (int) $b->recordid
                     : (int) ($row->course ?? $row->courseid ?? 0);
             }
@@ -337,7 +372,14 @@ class backups {
                         unset($row->$column);
                     }
                 }
-                $DB->update_record($table, $row);
+                if ($changed !== null) {
+                    // Only what the change touched goes back: what others changed since stays.
+                    $row = (object) array_intersect_key((array) $row, array_flip(array_merge(['id'], $changed)));
+                }
+                $row = self::undo_move($table, $row);
+                if (count((array) $row) > 1) {
+                    $DB->update_record($table, $row);
+                }
                 if ($table === 'user') {
                     require_once($CFG->dirroot . '/user/lib.php');
                     \core\event\user_updated::create_from_userid((int) $b->recordid)->trigger();
@@ -368,6 +410,37 @@ class backups {
             }
         }
         return $done;
+    }
+
+    /**
+     * A course or category that the change moved goes back the way Moodle moves it, so that its context, its path and
+     * the paths of everything below it follow. The columns Moodle wrote are taken out of the record.
+     *
+     * @param string $table
+     * @param \stdClass $row The old record (or the columns of it that go back)
+     * @return \stdClass What is left to write
+     */
+    private static function undo_move(string $table, \stdClass $row): \stdClass {
+        global $CFG, $DB;
+        if ($table === 'course' && isset($row->category)) {
+            $now = (int) $DB->get_field('course', 'category', ['id' => $row->id]);
+            if ($now !== (int) $row->category && $DB->record_exists('course_categories', ['id' => $row->category])) {
+                require_once($CFG->dirroot . '/course/lib.php');
+                move_courses([$row->id], (int) $row->category);
+            }
+            unset($row->category, $row->sortorder);
+        }
+        if ($table === 'course_categories' && (isset($row->parent) || isset($row->path))) {
+            $now = (int) $DB->get_field('course_categories', 'parent', ['id' => $row->id]);
+            if (isset($row->parent) && $now !== (int) $row->parent) {
+                $parent = (int) $row->parent;
+                if ($parent === 0 || $DB->record_exists('course_categories', ['id' => $parent])) {
+                    \core_course_category::get($row->id, MUST_EXIST, true)->change_parent($parent);
+                }
+            }
+            unset($row->parent, $row->path, $row->depth, $row->sortorder);
+        }
+        return $row;
     }
 
     /**

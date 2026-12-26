@@ -55,6 +55,7 @@ class cleanup extends \core\task\scheduled_task {
             mtrace('Site Manager: stop file found, emergency stop recorded.');
         }
         activity_log::prune(settings::log_days());
+        \local_sitemanager\local\rate_limiter::prune();
         backups::prune(settings::backup_days());
         confirmations::prune(max(settings::log_days(), 1));
     }

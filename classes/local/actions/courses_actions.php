@@ -118,7 +118,7 @@ class courses_actions extends base {
     public function course(int $id, caller $c, int $level, string $feature = 'courses'): \stdClass {
         global $CFG, $DB;
         require_once($CFG->dirroot . '/course/lib.php');
-        if ($id === SITEID) {
+        if ($id === (int) SITEID) {
             throw api_exception::make(403, 'site_course');
         }
         $course = $DB->get_record('course', ['id' => $id]);
