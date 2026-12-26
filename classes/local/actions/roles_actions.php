@@ -115,6 +115,10 @@ class roles_actions extends base {
         if (!in_array((int) $ctx->contextlevel, [CONTEXT_SYSTEM, CONTEXT_COURSECAT, CONTEXT_COURSE], true)) {
             throw api_exception::make(400, 'invalid_context');
         }
+        if ((int) $ctx->contextlevel === CONTEXT_COURSE && (int) $ctx->instanceid === SITEID) {
+            // The front page is reached by its context id too.
+            throw api_exception::make(403, 'site_course');
+        }
         return $ctx;
     }
 

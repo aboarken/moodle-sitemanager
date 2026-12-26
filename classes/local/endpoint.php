@@ -122,6 +122,9 @@ class endpoint {
                 return;
             }
             $caller = self::authenticate('rest');
+            // The checks of every request run here, not inside the action, so that a caller who is refused over and
+            // over (the API off, a stop, the rate limit) is cut off below instead of filling the log.
+            $gateway->preflight($caller);
             $route = $gateway->catalog->route($method, $path === '' ? 'site' : $path);
             if ($route === null) {
                 throw api_exception::make(404, 'not_found', $path);
@@ -143,7 +146,7 @@ class endpoint {
                 }
             }
             $params = array_merge($params, $vars);
-            $response = $gateway->run($def->name, $params, $caller);
+            $response = $gateway->run($def->name, $params, $caller, true);
         } catch (api_exception $e) {
             if (self::flooding($caller)) {
                 return;
@@ -182,7 +185,7 @@ class endpoint {
             if ($e->status === 401) {
                 $headers['WWW-Authenticate'] = 'Bearer realm="sitemanager"';
             }
-            self::send_json($e->status === 401 ? 401 : 403, server::refusal($raw, $e), $headers);
+            self::send_json(in_array($e->status, [401, 413, 429], true) ? $e->status : 403, server::refusal($raw, $e), $headers);
             return;
         }
         $result = (new server($gateway))->handle($raw, $caller);

@@ -18,6 +18,7 @@ namespace local_sitemanager\local\mcp;
 
 use local_sitemanager\local\action;
 use local_sitemanager\local\api_exception;
+use local_sitemanager\local\state;
 use local_sitemanager\local\binary_result;
 use local_sitemanager\local\caller;
 use local_sitemanager\local\gateway;
@@ -77,6 +78,13 @@ class server {
             foreach ($message as $i => $m) {
                 if ($i > 0 && is_array($m) && isset($m['method']) && array_key_exists('id', $m)) {
                     try {
+                        // A stop or the end of the time limit also ends a batch that is already running.
+                        if (state::is_stopped()) {
+                            throw api_exception::make(403, 'emergency_stop');
+                        }
+                        if (!state::is_on()) {
+                            throw api_exception::make(403, 'api_off');
+                        }
                         $this->gateway->count_request($caller);
                     } catch (api_exception $e) {
                         $out[] = self::error(self::valid_id($m['id']), -32000, $e->getMessage(), ['code' => $e->errorcode]

@@ -34,7 +34,17 @@ class files_actions extends base {
     /** @var string[] Extensions that are never written. */
     public const BLOCKED_EXTENSIONS = ['php', 'php3', 'php4', 'php5', 'php7', 'php8', 'phtml', 'phar', 'pht', 'phps', 'cgi',
         'pl', 'py', 'sh', 'bash', 'exe', 'bat', 'cmd', 'com', 'msi', 'dll', 'so', 'jar', 'htaccess', 'htpasswd', 'asp', 'aspx',
-        'jsp', 'shtml', 'vbs', 'ps1', 'scr'];
+        'jsp', 'shtml', 'vbs', 'ps1', 'scr',
+        // Files a browser runs as a page or a script when it opens them from the site.
+        'html', 'htm', 'xhtml', 'xht', 'xml', 'xsl', 'xslt', 'js', 'mjs', 'svgz', 'swf', 'hta', 'mht', 'mhtml', 'shtm',
+        'appcache', 'manifest'];
+
+    /** @var string[] Components whose files are never reached: course backups, and code that H5P runs in the browser. */
+    public const BLOCKED_COMPONENTS = ['local_sitemanager', 'backup', 'core_h5p', 'h5p', 'core_privacy', 'tool_dataprivacy'];
+
+    /** @var string What an SVG file may not contain: scripts, event handlers, animation of attributes, entities. */
+    public const UNSAFE_SVG = '/<\s*(script|foreignObject|set|animate\w*|handler|iframe|embed|object|use)\b|\bon[a-z]+\s*='
+        . '|javascript|vbscript|data\s*:\s*text|&#|<!ENTITY|<!DOCTYPE|<\?xml-stylesheet/i';
 
     /** @var string[] Components whose files are private to people and never reached. */
     public const BLOCKED_AREAS = ['user/draft', 'user/backup', 'core/preview', 'assignfeedback_editpdf/stamps',
@@ -124,7 +134,10 @@ class files_actions extends base {
      * @param int $level
      */
     private function check_area(caller $c, string $component, string $filearea, int $level): void {
-        if (in_array($component . '/' . $filearea, self::BLOCKED_AREAS, true) || $component === 'local_sitemanager') {
+        if (
+            in_array($component . '/' . $filearea, self::BLOCKED_AREAS, true)
+                || in_array($component, self::BLOCKED_COMPONENTS, true)
+        ) {
             throw api_exception::make(403, 'protected_area', $component . '/' . $filearea);
         }
         $this->gateway->require_item($c, 'files', $level, $component);
@@ -137,13 +150,30 @@ class files_actions extends base {
      * @param int $contextid
      * @return \context
      */
-    private static function context(int $contextid): \context {
+    private function context(int $contextid, caller $c): \context {
+        global $DB;
         $context = \context::instance_by_id($contextid, IGNORE_MISSING);
         if (!$context) {
             throw api_exception::make(404, 'not_found', 'context ' . $contextid);
         }
         if ($context->contextlevel == CONTEXT_USER) {
             throw api_exception::make(403, 'protected_area', 'user context');
+        }
+        // Files of a course or a category: when Courses or Course content is on for the caller, its limit to categories
+        // holds for the files too.
+        $categoryid = 0;
+        $coursecontext = $context->get_course_context(false);
+        if ($coursecontext && (int) $coursecontext->instanceid !== SITEID) {
+            $categoryid = (int) $DB->get_field('course', 'category', ['id' => $coursecontext->instanceid]);
+        } else if ($context->contextlevel == CONTEXT_COURSECAT) {
+            $categoryid = (int) $context->instanceid;
+        }
+        if ($categoryid > 0) {
+            $on = array_filter(['courses', 'content'], fn($f) => $this->gateway->allows($c, $f, features::READ));
+            $reachable = array_filter($on, fn($f) => $this->gateway->allows_category($c, $f, features::READ, $categoryid));
+            if ($on && !$reachable) {
+                throw api_exception::make(403, 'outside_permission', 'category ' . $categoryid);
+            }
         }
         return $context;
     }
@@ -187,7 +217,7 @@ class files_actions extends base {
      */
     private function areas(array $p, caller $c): array {
         global $DB;
-        $context = self::context((int) $p['contextid']);
+        $context = $this->context((int) $p['contextid'], $c);
         // A recordset: the grouped rows have no unique first column.
         $rows = $DB->get_recordset_sql("SELECT component, filearea, itemid, COUNT(1) AS n, SUM(filesize) AS bytes
                                           FROM {files} WHERE contextid = ? AND filename <> '.'
@@ -215,7 +245,7 @@ class files_actions extends base {
      * @return array
      */
     private function list(array $p, caller $c): array {
-        $context = self::context((int) $p['contextid']);
+        $context = $this->context((int) $p['contextid'], $c);
         $this->check_area($c, $p['component'], $p['filearea'], features::READ);
         $fs = get_file_storage();
         $files = $fs->get_area_files(
@@ -248,7 +278,7 @@ class files_actions extends base {
         if (!$f || $f->is_directory()) {
             throw api_exception::make(404, 'not_found', 'file ' . $id);
         }
-        self::context((int) $f->get_contextid());
+        $this->context((int) $f->get_contextid(), $c);
         $this->check_area($c, $f->get_component(), $f->get_filearea(), $level);
         return $f;
     }
@@ -286,7 +316,7 @@ class files_actions extends base {
      * @return array
      */
     private function write(array $p, caller $c): array {
-        $context = self::context((int) $p['contextid']);
+        $context = $this->context((int) $p['contextid'], $c);
         $component = clean_param($p['component'], PARAM_COMPONENT);
         $filearea = clean_param($p['filearea'], PARAM_AREA);
         $this->check_area($c, $component, $filearea, features::WRITE);
@@ -302,7 +332,12 @@ class files_actions extends base {
             throw api_exception::make(400, 'invalid_parameter', (object) ['name' => 'filename', 'type' => 'file name']);
         }
         $ext = strtolower(pathinfo($filename, PATHINFO_EXTENSION));
-        if (in_array($ext, self::BLOCKED_EXTENSIONS, true) || str_starts_with($filename, '.')) {
+        $mimetype = (string) mimeinfo('type', $filename);
+        if (
+            in_array($ext, self::BLOCKED_EXTENSIONS, true) || str_starts_with($filename, '.')
+                || in_array($mimetype, ['text/html', 'application/xhtml+xml', 'application/javascript', 'text/javascript',
+                    'application/x-javascript', 'application/xml', 'text/xml'], true)
+        ) {
             throw api_exception::make(415, 'file_type_blocked', $ext);
         }
         if (isset($p['content_base64'])) {
@@ -318,7 +353,7 @@ class files_actions extends base {
         if (strlen($content) > settings::max_file_size()) {
             throw api_exception::make(413, 'too_large', settings::max_file_size() / 1048576);
         }
-        if ($ext === 'svg' && preg_match('/<script|on[a-z]+\s*=|javascript:|<foreignObject/i', $content)) {
+        if (($ext === 'svg' || $mimetype === 'image/svg+xml') && preg_match(self::UNSAFE_SVG, $content)) {
             throw api_exception::make(415, 'unsafe_svg');
         }
         $itemid = (int) ($p['itemid'] ?? 0);

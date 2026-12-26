@@ -148,6 +148,9 @@ class database_actions extends base {
         if (protected_list::is_protected_table($table)) {
             throw api_exception::make(403, 'protected_table', $table);
         }
+        if ($level >= features::WRITE && protected_list::is_read_only_table($table)) {
+            throw api_exception::make(403, 'read_only_table', $table);
+        }
         $this->gateway->require_item($c, 'database', $level, $table);
         return $DB->get_columns($table);
     }
@@ -365,7 +368,16 @@ class database_actions extends base {
             if (!is_scalar($v) && $v !== null) {
                 throw api_exception::make(400, 'invalid_parameter', (object) ['name' => $k, 'type' => 'scalar']);
             }
-            if ($v !== null && $v !== '' && in_array($columns[$k]->meta_type, ['I', 'R', 'N', 'F'], true) && !is_numeric($v)) {
+            if ($v === null || $v === '') {
+                continue;
+            }
+            if (in_array($columns[$k]->meta_type, ['I', 'R'], true)) {
+                // A whole number only: a database may round 0.5 to 1 after the checks have seen 0.
+                if (is_bool($v) || !preg_match('/^-?\d+$/', (string) $v)) {
+                    throw api_exception::make(400, 'invalid_parameter', (object) ['name' => $k, 'type' => 'whole number']);
+                }
+                $data[$k] = (int) $v;
+            } else if (in_array($columns[$k]->meta_type, ['N', 'F'], true) && (!is_numeric($v) || !is_finite((float) $v))) {
                 throw api_exception::make(400, 'invalid_parameter', (object) ['name' => $k, 'type' => 'number']);
             }
         }
@@ -374,6 +386,17 @@ class database_actions extends base {
             throw api_exception::make(403, 'protected_role', implode(', ', array_keys($data)));
         }
         return $data;
+    }
+
+    /**
+     * A record that names a protected role as it is now is not changed or deleted either.
+     *
+     * @param \stdClass $row
+     */
+    private static function not_protected_row(\stdClass $row): void {
+        if (protected_list::row_names_protected_role((array) $row)) {
+            throw api_exception::make(403, 'protected_role', 'record ' . ($row->id ?? ''));
+        }
     }
 
     /**
@@ -410,6 +433,7 @@ class database_actions extends base {
         if (!$row) {
             throw api_exception::make(404, 'not_found', $p['table'] . ' ' . $p['id']);
         }
+        self::not_protected_row($row);
         if ($c->dryrun) {
             return self::preview($c, ['table' => $p['table'], 'id' => (int) $p['id'],
                 'before' => self::mask_row(array_intersect_key((array) $row, $data)), 'after' => self::mask_row($data)]);
@@ -433,6 +457,7 @@ class database_actions extends base {
         if (!$row) {
             throw api_exception::make(404, 'not_found', $p['table'] . ' ' . $p['id']);
         }
+        self::not_protected_row($row);
         if ($c->dryrun) {
             return self::preview($c, ['action' => 'delete', 'table' => $p['table'], 'record' => self::mask_row($row)]);
         }

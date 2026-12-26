@@ -119,10 +119,42 @@ class reports_actions extends base {
                 'objectid' => $r->objectid ? (int) $r->objectid : null,
                 'origin' => $r->origin,
                 'ip' => $r->ip,
-                'other' => $r->other ? json_decode($r->other, true) : null,
+                'other' => self::other($r->other),
             ];
         }
         return ['total' => $total, 'items' => $items];
+    }
+
+    /**
+     * Whether the values of a setting are hidden in reports: secrets, and settings the Site settings tool never shows.
+     *
+     * @param string $name
+     * @param string $plugin
+     * @return bool
+     */
+    private static function hidden_setting(string $name, string $plugin): bool {
+        return \local_sitemanager\local\secret_mask::is_secret_name($name)
+            || \local_sitemanager\local\protected_list::is_protected_setting($name, $plugin);
+    }
+
+    /**
+     * The extra data of a log entry; the values of a hidden setting in a "setting changed" entry are masked.
+     *
+     * @param string|null $other
+     * @return mixed
+     */
+    private static function other(?string $other): mixed {
+        $data = $other ? json_decode($other, true) : null;
+        if (is_array($data) && isset($data['name']) && (array_key_exists('value', $data) || array_key_exists('oldvalue', $data))) {
+            if (self::hidden_setting((string) $data['name'], (string) ($data['plugin'] ?? ''))) {
+                foreach (['value', 'oldvalue'] as $k) {
+                    if (isset($data[$k]) && $data[$k] !== '') {
+                        $data[$k] = \local_sitemanager\local\secret_mask::MASK;
+                    }
+                }
+            }
+        }
+        return $data;
     }
 
     /**
@@ -143,7 +175,7 @@ class reports_actions extends base {
         $total = $DB->count_records_select('config_log', $where, $params);
         $items = [];
         foreach ($DB->get_records_select('config_log', $where, $params, 'id DESC', '*', $offset, $limit) as $r) {
-            $secret = \local_sitemanager\local\secret_mask::is_secret_name($r->name);
+            $secret = self::hidden_setting((string) $r->name, (string) $r->plugin);
             $items[] = [
                 'time' => self::date($r->timemodified),
                 'userid' => (int) $r->userid,

@@ -260,7 +260,12 @@ final class gateway_test extends \advanced_testcase {
             ['id' => $body['log_id']]
         )['error']['code']);
         $this->set_levels($roleid, ['courses' => features::MODIFY]);
-        $this->assertTrue($this->run_action($this->caller_for($user), 'log_restore', ['id' => $body['log_id']])['ok']);
+        // It deletes a course, so it is confirmed like a delete, whatever the approval choice.
+        set_config('confirmationmode', 'code', 'local_sitemanager');
+        $first = $this->run_action($this->caller_for($user), 'log_restore', ['id' => $body['log_id']]);
+        $this->assertTrue($first['confirmation_required']);
+        $this->assertTrue($DB->record_exists('course', ['id' => $id]));
+        $this->assertTrue($this->run_confirmed($this->caller_for($user), 'log_restore', ['id' => $body['log_id']])['ok']);
         $this->assertFalse($DB->record_exists('course', ['id' => $id]));
         $this->assertFalse($DB->record_exists('context', ['contextlevel' => CONTEXT_COURSE, 'instanceid' => $id]));
     }

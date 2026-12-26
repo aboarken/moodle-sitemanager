@@ -58,7 +58,7 @@ class item_lists {
             case 'cohorts':
                 $out = [];
                 foreach ($DB->get_records('cohort', null, 'name', 'id, name, idnumber') as $c) {
-                    $out[(string) $c->id] = format_string($c->name) . ($c->idnumber !== '' ? ' (' . $c->idnumber . ')' : '');
+                    $out[(string) $c->id] = format_string($c->name) . ((string) $c->idnumber !== '' ? ' (' . s($c->idnumber) . ')' : '');
                 }
                 return $out;
             case 'components':
@@ -69,7 +69,7 @@ class item_lists {
                 }
                 $components = array_values(array_unique($components));
                 sort($components);
-                return array_combine($components, $components);
+                return array_combine($components, array_map('s', $components));
             case 'tasks':
                 $out = [];
                 foreach (\core\task\manager::get_all_scheduled_tasks() as $task) {

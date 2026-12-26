@@ -222,8 +222,14 @@ class cohorts_actions extends base {
             self::only($data, ['name', 'idnumber', 'description', 'visible', 'categoryid']),
             ['description']
         );
-        if (isset($data['name'])) {
-            $data['name'] = trim(clean_param($data['name'], PARAM_TEXT));
+        foreach (['name', 'idnumber'] as $text) {
+            if (isset($data[$text])) {
+                if (!is_scalar($data[$text])) {
+                    throw api_exception::make(400, 'invalid_parameter', (object) ['name' => $text, 'type' => 'text']);
+                }
+                // The ID number is shown in lists as it is stored, so it holds no markup.
+                $data[$text] = trim(clean_param((string) $data[$text], PARAM_TEXT));
+            }
         }
         if (isset($data['visible'])) {
             $data['visible'] = (int) (bool) $data['visible'];

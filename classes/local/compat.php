@@ -110,4 +110,17 @@ class compat {
         // The record with the module name, as Moodle 5.0 and later need it.
         moveto_module(get_coursemodule_from_id('', $cmid, 0, false, MUST_EXIST), $section, $before);
     }
+
+    /**
+     * End every session of a user.
+     *
+     * @param int $userid
+     */
+    public static function end_user_sessions(int $userid): void {
+        if (method_exists(\core\session\manager::class, 'destroy_user_sessions')) {
+            \core\session\manager::destroy_user_sessions($userid);
+        } else {
+            \core\session\manager::kill_user_sessions($userid);
+        }
+    }
 }

@@ -51,9 +51,14 @@ class html {
      * @return array
      */
     public static function clean_fields(array $data, array $fields): array {
+        self::check_formats($data);
         foreach ($fields as $f) {
             if (isset($data[$f])) {
                 $data[$f] = self::clean($data[$f]);
+                // A text that was cleaned as HTML is stored as HTML: the format it had before may be Markdown.
+                if (in_array($f, ['summary', 'description'], true) && !isset($data[$f . 'format']) && !settings::unfiltered_html()) {
+                    $data[$f . 'format'] = FORMAT_HTML;
+                }
             }
         }
         return $data;
@@ -66,9 +71,35 @@ class html {
      * @return array
      */
     public static function clean_all(array $data): array {
+        self::check_formats($data);
         foreach ($data as $k => $v) {
             $data[$k] = self::clean($v);
         }
         return $data;
+    }
+
+    /** @var int[] Text formats that keep the cleaning: Moodle auto-format, HTML and plain text. */
+    public const FORMATS = [FORMAT_MOODLE, FORMAT_HTML, FORMAT_PLAIN];
+
+    /**
+     * The format of a text (summaryformat, introformat, contentformat…) must be one whose text the cleaning above
+     * covers. Markdown is turned into HTML only when the page is shown, after the cleaning, so a Markdown link could
+     * carry a script: it is refused unless unfiltered HTML is allowed.
+     *
+     * @param array $data
+     */
+    public static function check_formats(array $data): void {
+        if (settings::unfiltered_html()) {
+            return;
+        }
+        foreach ($data as $key => $value) {
+            if (
+                is_string($key) && preg_match('/.format$/', $key) && $value !== null && $value !== ''
+                    && (!is_numeric($value) || !in_array((int) $value, self::FORMATS, true))
+            ) {
+                throw api_exception::make(400, 'invalid_parameter', (object) ['name' => $key,
+                    'type' => '0 (Moodle), 1 (HTML) or 2 (plain text)']);
+            }
+        }
     }
 }

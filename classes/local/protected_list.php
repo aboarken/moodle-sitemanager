@@ -45,7 +45,20 @@ class protected_list {
         'sms_gateways', 'sms_messages', 'ai_providers', 'ai_action_register', 'portfolio_instance', 'portfolio_instance_config',
         'portfolio_instance_user', 'repository', 'repository_instances', 'lti_types', 'lti_tool_proxies', 'lti_tool_settings',
         'badge_backpack', 'badge_backpack_oauth2', 'badge_external_backpack', 'communication', 'communication_user',
-        'bigbluebuttonbn', 'bigbluebuttonbn_recordings', 'webdav_locks'];
+        'bigbluebuttonbn', 'bigbluebuttonbn_recordings', 'webdav_locks',
+        // Columns that Moodle uses as the path or name of a file to load, or unserializes and then loads a file from.
+        'tag_area', 'tag_coll', 'portfolio_tempdata', 'portfolio_log', 'user_info_field', 'user_info_category',
+        // The alerts Site Manager sends to the administrators.
+        'notifications', 'message_popup_notifications'];
+
+    /**
+     * Tables the database tool reads but never changes: who is enrolled, in which cohort and in which group, and the
+     * enrolment methods of courses. The Enrolments and Cohorts tools change them, with their checks of protected accounts
+     * and roles.
+     *
+     * @var string[]
+     */
+    public const TABLES_READ_ONLY = ['enrol', 'user_enrolments', 'cohort_members', 'groups_members'];
 
     /** @var string Prefixes of protected tables. */
     public const TABLE_PREFIXES = ['local_sitemanager_', 'oauth2_', 'tool_mfa', 'auth_', 'mnet_', 'enrol_lti_', 'enrol_paypal',
@@ -84,7 +97,10 @@ class protected_list {
         'airnotifierurl', 'airnotifierport', 'airnotifieraccesskey', 'airnotifierappname', 'mobilecssurl', 'sitepolicy',
         'sitepolicyguest', 'autologinguests', 'guestloginbutton', 'opentowebcrawlers', 'profilesforenrolledusersonly',
         'bigbluebuttonbn_server_url', 'bigbluebuttonbn_shared_secret', 'geoipmaxmindlicensekey', 'geopluginapikey',
-        'googlemapkey3', 'enablewsdocumentation', 'allowstealth', 'legacyfilesaddallowed', 'repositoryallowexternallinks'];
+        'googlemapkey3', 'enablewsdocumentation', 'allowstealth', 'legacyfilesaddallowed', 'repositoryallowexternallinks',
+        // Links in the main menu of every page (a link can carry a script), the portfolio subsystem (it loads files named
+        // in its records), and cron (it runs Site Manager's own clean-up and the time limit of the master switch).
+        'custommenuitems', 'enableportfolios', 'cron_enabled'];
 
     /** @var string[] Settings pages of Site administration that no permission may read or change (security and sign-in). */
     public const SETTING_PAGES = ['sitepolicies', 'httpsecurity', 'http', 'manageauths', 'loginsettings', 'userpolicies',
@@ -102,7 +118,9 @@ class protected_list {
         // Enrolment from other systems (they decide who gets which role), scripts loaded into every page, payments, messaging.
         'enrol_database', 'enrol_ldap', 'enrol_flatfile', 'enrol_imsenterprise', 'enrol_lti', 'enrol_paypal', 'enrol_fee',
         'enrol_mnet', 'filter_mathjaxloader', 'paygw', 'message_airnotifier', 'smsgateway', 'aiprovider', 'tool_policy',
-        'tool_messageinbound', 'communication', 'mod_bigbluebuttonbn', 'tool_moodlenet', 'repository'];
+        'tool_messageinbound', 'communication', 'mod_bigbluebuttonbn', 'tool_moodlenet', 'repository',
+        // The TeX filter puts its preamble into every LaTeX document it compiles on the server.
+        'filter_tex'];
 
     /** @var string[] Capabilities that make a role protected: it cannot be given or taken through the API. */
     public const ROLE_CAPABILITIES = ['moodle/site:config', 'moodle/role:manage', 'moodle/role:override', 'moodle/user:create',
@@ -114,7 +132,9 @@ class protected_list {
 
     /** @var string[] Plugins that cannot be enabled, disabled or uninstalled. */
     public const PLUGINS = ['local_sitemanager', 'auth_manual', 'auth_nologin', 'auth_webservice', 'enrol_manual',
-        'tool_task', 'tool_mfa', 'logstore_standard', 'tool_log', 'webservice_rest'];
+        'tool_task', 'tool_mfa', 'logstore_standard', 'tool_log', 'webservice_rest',
+        // The TeX filter runs programs on the server; the message outputs deliver Site Manager's alerts.
+        'filter_tex', 'message_email', 'message_popup'];
 
     /** @var string[] Plugin types that cannot be enabled, disabled or uninstalled (sign-in, factors, web services). */
     public const PLUGIN_TYPES = ['auth', 'factor', 'webservice', 'antivirus', 'logstore'];
@@ -139,7 +159,17 @@ class protected_list {
     }
 
     /**
-     * Whether the values of a column are masked.
+     * Whether the database tool may read a table but never change it.
+     *
+     * @param string $table
+     * @return bool
+     */
+    public static function is_read_only_table(string $table): bool {
+        return in_array(strtolower($table), self::TABLES_READ_ONLY, true);
+    }
+
+    /**
+     * Whether a column holds a secret: never shown, searched or written.
      *
      * @param string $column
      * @return bool
@@ -211,8 +241,14 @@ class protected_list {
     public static function names_protected_role(mixed $value): bool {
         $ids = is_array($value) ? array_merge(array_keys($value), array_values($value)) : explode(',', (string) $value);
         foreach ($ids as $id) {
-            if (is_numeric($id) && (int) $id > 0 && self::role_exists((int) $id) && self::is_protected_role((int) $id)) {
-                return true;
+            if (!is_numeric($id)) {
+                continue;
+            }
+            // A database may round 0.5 to 1: both whole numbers next to a fraction are checked.
+            foreach (array_unique([(int) floor((float) $id), (int) ceil((float) $id)]) as $roleid) {
+                if ($roleid > 0 && self::role_exists($roleid) && self::is_protected_role($roleid)) {
+                    return true;
+                }
             }
         }
         return false;

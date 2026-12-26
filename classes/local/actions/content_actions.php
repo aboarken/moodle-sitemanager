@@ -21,6 +21,7 @@ use local_sitemanager\local\backups;
 use local_sitemanager\local\caller;
 use local_sitemanager\local\features;
 use local_sitemanager\local\html;
+use local_sitemanager\local\settings;
 use local_sitemanager\local\secret_mask;
 
 /**
@@ -33,6 +34,10 @@ use local_sitemanager\local\secret_mask;
 class content_actions extends base {
     /** @var string[] Columns of an activity's own table that are never changed through fields. */
     private const FIXED_COLUMNS = ['id', 'course', 'timecreated', 'timemodified'];
+
+    /** @var string Columns of activity tables that are never written: scripts and styles a page runs, keys, parameters. */
+    private const BLOCKED_COLUMNS = '/^(jstemplate|csstemplate|site_after_submit|typeid|toolproxyid)$|parameters$'
+        . '|password|secret|salt|key$|token|^servicesalt$|^reference$/i';
 
     /**
      * The actions.
@@ -386,14 +391,29 @@ class content_actions extends base {
                 throw api_exception::make(400, 'invalid_parameter', (object) ['name' => 'fields.' . $k, 'type' => 'scalar']);
             }
         }
-        // A link must be a web address: no javascript: or data: URLs.
-        if (
-            $modname === 'url' && isset($fields['externalurl'])
-                && !preg_match('~^https?://[^\s<>"\']+$~i', (string) $fields['externalurl'])
-        ) {
-            throw api_exception::make(400, 'invalid_parameter', (object) ['name' => 'fields.externalurl', 'type' => 'http(s) URL']);
+        foreach ($fields as $k => $v) {
+            // Columns that hold scripts, styles, keys or launch parameters are never written: a page runs or sends them.
+            if (preg_match(self::BLOCKED_COLUMNS, (string) $k)) {
+                throw api_exception::make(403, 'field_protected', 'fields.' . $k);
+            }
+            // A link must be a web address: no javascript: or data: URLs.
+            if (
+                preg_match('/url$/i', (string) $k) && $v !== null && $v !== ''
+                    && !preg_match('~^https?://[^\s<>"\']+$~i', (string) $v)
+            ) {
+                throw api_exception::make(400, 'invalid_parameter', (object) ['name' => 'fields.' . $k, 'type' => 'http(s) URL']);
+            }
         }
-        return html::clean_all($fields);
+        $fields = html::clean_all($fields);
+        if (!settings::unfiltered_html()) {
+            // A text that was cleaned as HTML is stored as HTML: the format it had before may be Markdown.
+            foreach (['intro', 'content'] as $text) {
+                if (isset($fields[$text]) && isset($columns[$text . 'format']) && !isset($fields[$text . 'format'])) {
+                    $fields[$text . 'format'] = FORMAT_HTML;
+                }
+            }
+        }
+        return $fields;
     }
 
     /**
@@ -437,8 +457,10 @@ class content_actions extends base {
         }
         $fields = self::module_fields($modname, (array) ($p['fields'] ?? []));
         $sectionnum = (int) $p['section'];
-        if ($sectionnum < 0) {
-            throw api_exception::make(400, 'invalid_parameter', (object) ['name' => 'section', 'type' => '>= 0']);
+        $last = (int) $DB->get_field('course_sections', 'MAX(section)', ['course' => $course->id]);
+        if ($sectionnum < 0 || $sectionnum > $last + 1) {
+            // At most the section after the last one: a far number would make Moodle create every section before it.
+            throw api_exception::make(400, 'invalid_parameter', (object) ['name' => 'section', 'type' => '0 to ' . ($last + 1)]);
         }
         $info = (object) array_merge($fields, [
             'modulename' => $modname,
@@ -447,7 +469,7 @@ class content_actions extends base {
             'section' => $sectionnum,
             'visible' => (int) ($p['visible'] ?? 1),
             'visibleoncoursepage' => 1,
-            'name' => (string) ($p['name'] ?? ($fields['name'] ?? get_string('modulename', $modname))),
+            'name' => (string) html::clean($p['name'] ?? ($fields['name'] ?? get_string('modulename', $modname))),
             'intro' => (string) html::clean($p['intro'] ?? ($fields['intro'] ?? '')),
             'introformat' => (int) ($fields['introformat'] ?? FORMAT_HTML),
             'groupmode' => 0,
@@ -484,10 +506,14 @@ class content_actions extends base {
         [$course, $cm] = $this->cm($cmid, $c, features::WRITE);
         $data = self::only($data, ['name', 'intro', 'introformat', 'visible', 'fields']);
         $fields = self::module_fields($cm->modname, (array) ($data['fields'] ?? []));
+        html::check_formats($data);
         foreach (['name', 'intro', 'introformat'] as $k) {
             if (array_key_exists($k, $data)) {
                 $fields[$k] = html::clean($data[$k]);
             }
+        }
+        if (isset($fields['intro']) && !isset($fields['introformat']) && !settings::unfiltered_html()) {
+            $fields['introformat'] = FORMAT_HTML;
         }
         $instance = $DB->get_record($cm->modname, ['id' => $cm->instance], '*', MUST_EXIST);
         if ($c->dryrun) {

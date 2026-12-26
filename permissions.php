@@ -62,7 +62,10 @@ if (optional_param('save', false, PARAM_BOOL) && confirm_sesskey()) {
         if (in_array($f, features::PASSWORD_PROTECTED, true) && $perms->widens($roleid, $f, $level, $items)) {
             $needpassword = true;
         }
-        if ($approval === features::APPROVAL_NONE && $oldapproval !== features::APPROVAL_NONE && $level >= features::WRITE) {
+        // "No approval" for changes needs the password whenever it starts to count: chosen now, or chosen earlier while
+        // the permission could not change anything yet.
+        $hadnone = $row && $oldapproval === features::APPROVAL_NONE && (int) $row->level >= features::WRITE;
+        if ($approval === features::APPROVAL_NONE && $level >= features::WRITE && !$hadnone) {
             $needpassword = true;
         }
         $changes[$f] = [$level, $items, $approval];

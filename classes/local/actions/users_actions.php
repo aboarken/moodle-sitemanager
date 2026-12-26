@@ -232,6 +232,11 @@ class users_actions extends base {
     private function clean(array $data, caller $c, ?\stdClass $existing): array {
         global $CFG, $DB;
         $data = self::only($data, self::FIELDS);
+        foreach ($data as $field => $value) {
+            if ($value !== null && !is_scalar($value)) {
+                throw api_exception::make(400, 'invalid_parameter', (object) ['name' => $field, 'type' => 'text or number']);
+            }
+        }
         if (isset($data['username'])) {
             $data['username'] = \core_text::strtolower(trim((string) $data['username']));
             if ($data['username'] === '' || $data['username'] !== clean_param($data['username'], PARAM_USERNAME)) {
@@ -249,6 +254,15 @@ class users_actions extends base {
         }
         if (isset($data['email']) && !validate_email($data['email'])) {
             throw api_exception::make(400, 'invalid_parameter', (object) ['name' => 'email', 'type' => 'e-mail address']);
+        }
+        if (isset($data['email']) && empty($CFG->allowaccountssameemail)) {
+            // As Moodle's own forms: one account per address, unless the site allows more.
+            $select = $DB->sql_equal('email', ':email', false) . ' AND mnethostid = :host AND deleted = 0 AND id <> :id';
+            $taken = $DB->record_exists_select('user', $select, ['email' => (string) $data['email'],
+                'host' => $CFG->mnet_localhost_id, 'id' => $existing->id ?? 0]);
+            if ($taken) {
+                throw api_exception::make(409, 'duplicate', 'email ' . $data['email']);
+            }
         }
         if (isset($data['auth'])) {
             if (!array_key_exists($data['auth'], \core_component::get_plugin_list('auth')) || $data['auth'] === 'webservice') {
@@ -283,6 +297,7 @@ class users_actions extends base {
         }
         if (isset($data['description'])) {
             $data['description'] = \local_sitemanager\local\html::clean($data['description']);
+            $data['descriptionformat'] = FORMAT_HTML;
         }
         return $data;
     }
@@ -346,8 +361,9 @@ class users_actions extends base {
         backups::record($c, 'user', $id);
         $record = (object) (['id' => $id] + $data);
         \local_sitemanager\local\compat::update_user($record, isset($data['password']));
-        if (!empty($data['suspended'])) {
-            \core\session\manager::kill_user_sessions($id);
+        if (!empty($data['suspended']) || isset($data['password'])) {
+            // A suspended account, and one whose password was changed, is signed out everywhere.
+            \local_sitemanager\local\compat::end_user_sessions($id);
         }
         return self::export(\core_user::get_user($id));
     }

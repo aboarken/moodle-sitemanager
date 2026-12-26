@@ -115,7 +115,9 @@ class tasks_actions extends base {
             throw api_exception::make(404, 'not_found', 'task ' . $classname);
         }
         $this->gateway->require_item($c, 'tasks', $level, $classname);
-        if ($level >= features::WRITE && in_array($classname, self::PROTECTED, true)) {
+        // Some databases find the task whatever the case of the name: the class that was found decides.
+        $found = '\\' . ltrim(strtolower(get_class($task)), '\\');
+        if ($level >= features::WRITE && (in_array($found, self::PROTECTED, true) || in_array($classname, self::PROTECTED, true))) {
             throw api_exception::make(403, 'protected_task');
         }
         return $task;
