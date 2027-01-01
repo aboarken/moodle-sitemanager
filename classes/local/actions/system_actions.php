@@ -31,7 +31,7 @@ use local_sitemanager\local\state;
  * Actions every user of the API has: describe_site, the user's own activity log and Undo.
  *
  * @package    local_sitemanager
- * @copyright  2026 Site Manager contributors
+ * @copyright  2026 Abo Arken
  * @license    https://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  */
 class system_actions extends base {
@@ -295,6 +295,11 @@ class system_actions extends base {
                     : $this->gateway->permissions->approval($c->roles, $f)) : null,
                 'description' => get_string('feature_' . $f . '_desc', 'local_sitemanager'),
             ];
+            // When the permission (or the role that gives it) turns itself off.
+            $ends = $this->gateway->permissions->on_until($c->roles, $f);
+            if ($ends > 0) {
+                $perms[$f]['on_until'] = gmdate('c', $ends);
+            }
         }
         $tools = [];
         foreach ($this->gateway->catalog->all() as $def) {

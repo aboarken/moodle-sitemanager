@@ -28,7 +28,7 @@ use local_sitemanager\local\secret_mask;
  * Course content: sections and activities. Limited to chosen categories, their subcategories included.
  *
  * @package    local_sitemanager
- * @copyright  2026 Site Manager contributors
+ * @copyright  2026 Abo Arken
  * @license    https://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  */
 class content_actions extends base {

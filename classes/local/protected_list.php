@@ -20,7 +20,7 @@ namespace local_sitemanager\local;
  * What no permission allows: protected tables, settings, roles, users and plugins.
  *
  * @package    local_sitemanager
- * @copyright  2026 Site Manager contributors
+ * @copyright  2026 Abo Arken
  * @license    https://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  */
 class protected_list {
@@ -292,6 +292,12 @@ class protected_list {
     public static function is_protected_role(int $roleid): bool {
         global $DB;
         static $cache = [];
+        // A role that was given Site Manager permissions is not handed out through Site Manager: the assistant could
+        // give an account more than it has itself (other limits, no time limit, other actions). Not cached: the
+        // permissions of a role change on the Permissions screen.
+        if ($DB->record_exists_select('local_sitemanager_perm', 'roleid = ? AND level > 0', [$roleid])) {
+            return true;
+        }
         if (isset($cache[$roleid])) {
             return $cache[$roleid];
         }

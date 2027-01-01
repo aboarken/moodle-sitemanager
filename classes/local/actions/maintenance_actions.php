@@ -24,7 +24,7 @@ use local_sitemanager\local\caller;
  * Site Manager's API keeps working, so the assistant can turn it off again.
  *
  * @package    local_sitemanager
- * @copyright  2026 Site Manager contributors
+ * @copyright  2026 Abo Arken
  * @license    https://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  */
 class maintenance_actions extends base {

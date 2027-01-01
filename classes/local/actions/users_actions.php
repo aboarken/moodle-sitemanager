@@ -27,7 +27,7 @@ use local_sitemanager\local\protected_list;
  * and accounts with a protected role can be read but never changed.
  *
  * @package    local_sitemanager
- * @copyright  2026 Site Manager contributors
+ * @copyright  2026 Abo Arken
  * @license    https://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  */
 class users_actions extends base {

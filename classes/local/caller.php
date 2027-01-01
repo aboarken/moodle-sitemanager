@@ -20,7 +20,7 @@ namespace local_sitemanager\local;
  * Who is calling and what the current call is: one object per HTTP request, reset before each action.
  *
  * @package    local_sitemanager
- * @copyright  2026 Site Manager contributors
+ * @copyright  2026 Abo Arken
  * @license    https://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  */
 class caller {
@@ -57,6 +57,8 @@ class caller {
     public string $target = '';
     /** @var int[] Backups made by the running call */
     public array $backupids = [];
+    /** @var int Log line of the running change, written before it started (0 = none) */
+    public int $logid = 0;
     /** @var string Permission the call is logged under, when it differs from the action's own (Undo) */
     public string $logfeature = '';
 
@@ -72,6 +74,21 @@ class caller {
         $this->target = '';
         $this->backupids = [];
         $this->logfeature = '';
+        $this->logid = 0;
+    }
+
+    /**
+     * An IPv4 address that arrives in its IPv6 spelling (::ffff:203.0.113.5) is the IPv4 address, so the allowlist
+     * and the log see one address however the server is reached.
+     *
+     * @param string $ip
+     * @return string
+     */
+    public static function plain_ip(string $ip): string {
+        if (preg_match('/^::ffff:(\d{1,3}(?:\.\d{1,3}){3})$/i', $ip, $m)) {
+            return $m[1];
+        }
+        return $ip;
     }
 
     /**
@@ -104,7 +121,7 @@ class caller {
         $c->userid = (int) $user->id;
         $c->username = (string) $user->username;
         $c->roles = permissions::user_roles((int) $user->id);
-        $c->ip = getremoteaddr('0.0.0.0');
+        $c->ip = self::plain_ip(getremoteaddr('0.0.0.0'));
         $c->https = self::request_is_https();
         $c->forwarded = !empty($_SERVER['HTTP_X_FORWARDED_FOR']);
         $c->transport = $transport;

@@ -26,7 +26,7 @@ use local_sitemanager\local\state;
  * Helpers of the Site Manager tests: an assistant user with a role, permissions and a caller.
  *
  * @package    local_sitemanager
- * @copyright  2026 Site Manager contributors
+ * @copyright  2026 Abo Arken
  * @license    https://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  */
 trait generator_trait {
@@ -44,6 +44,8 @@ trait generator_trait {
         role_assign($roleid, $user->id, \context_system::instance()->id);
         accesslib_clear_all_caches_for_unit_testing();
         $this->set_levels($roleid, $levels);
+        // A role gives nothing until an administrator turns it on.
+        (new permissions())->turn_role_on($roleid);
         state::turn_on(0);
         return [$user, $roleid];
     }

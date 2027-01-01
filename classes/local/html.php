@@ -22,7 +22,7 @@ namespace local_sitemanager\local;
  * handlers, frames and the like are taken out) unless the administrator turned on "Allow unfiltered HTML".
  *
  * @package    local_sitemanager
- * @copyright  2026 Site Manager contributors
+ * @copyright  2026 Abo Arken
  * @license    https://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  */
 class html {
@@ -96,7 +96,8 @@ class html {
         foreach ($data as $key => $value) {
             if (
                 is_string($key) && preg_match('/.format$/', $key) && $value !== null && $value !== ''
-                    && (!is_numeric($value) || !in_array((int) $value, self::FORMATS, true))
+                    // Moodle's format constants are strings ('0', '1', '2'): compare as numbers.
+                    && (!is_numeric($value) || !in_array((int) $value, array_map('intval', self::FORMATS), true))
             ) {
                 throw api_exception::make(400, 'invalid_parameter', (object) ['name' => $key,
                     'type' => '0 (Moodle), 1 (HTML) or 2 (plain text)']);

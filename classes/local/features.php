@@ -22,7 +22,7 @@ namespace local_sitemanager\local;
  * Every permission is set per role to Off, Read, Write or Modify. Write adds and changes; Modify also deletes.
  *
  * @package    local_sitemanager
- * @copyright  2026 Site Manager contributors
+ * @copyright  2026 Abo Arken
  * @license    https://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  */
 final class features {
@@ -49,9 +49,9 @@ final class features {
      */
     public const DEFINITIONS = [
         'siteinfo'    => ['risk' => 'low', 'max' => self::READ, 'kind' => 'sections', 'always' => false],
-        'health'      => ['risk' => 'low', 'max' => self::READ, 'kind' => 'actions', 'always' => false],
+        'health'      => ['risk' => 'low', 'max' => self::READ, 'kind' => 'none', 'always' => false],
         'cache'       => ['risk' => 'low', 'max' => self::WRITE, 'kind' => 'caches', 'always' => false],
-        'reports'     => ['risk' => 'medium', 'max' => self::READ, 'kind' => 'actions', 'always' => false],
+        'reports'     => ['risk' => 'medium', 'max' => self::READ, 'kind' => 'none', 'always' => false],
         'categories'  => ['risk' => 'medium', 'max' => self::MODIFY, 'kind' => 'categories', 'always' => false],
         'courses'     => ['risk' => 'medium', 'max' => self::MODIFY, 'kind' => 'categories', 'always' => false],
         'content'     => ['risk' => 'medium', 'max' => self::MODIFY, 'kind' => 'categories', 'always' => false],
@@ -63,13 +63,13 @@ final class features {
         'roles'       => ['risk' => 'high', 'max' => self::MODIFY, 'kind' => 'roles', 'always' => false],
         'config'      => ['risk' => 'high', 'max' => self::WRITE, 'kind' => 'settings', 'always' => false],
         'plugins'     => ['risk' => 'high', 'max' => self::MODIFY, 'kind' => 'plugintypes', 'always' => false],
-        'maintenance' => ['risk' => 'high', 'max' => self::WRITE, 'kind' => 'actions', 'always' => false],
+        'maintenance' => ['risk' => 'high', 'max' => self::WRITE, 'kind' => 'none', 'always' => false],
         'database'    => ['risk' => 'critical', 'max' => self::MODIFY, 'kind' => 'tables', 'always' => true],
         'cli'         => ['risk' => 'critical', 'max' => self::WRITE, 'kind' => 'scripts', 'always' => true],
     ];
 
     /** @var string[] Permissions whose turning on, raising or widening needs the administrator's password. */
-    public const PASSWORD_PROTECTED = ['users', 'roles', 'config', 'plugins', 'database', 'cli'];
+    public const PASSWORD_PROTECTED = ['users', 'roles', 'config', 'plugins', 'maintenance', 'database', 'cli'];
 
     /** @var int[] What the site administrators get after installation. */
     public const ADMIN_DEFAULTS = ['siteinfo' => self::READ, 'health' => self::READ];
@@ -120,7 +120,7 @@ final class features {
      * @return string
      */
     public static function kind(string $feature): string {
-        return self::DEFINITIONS[$feature]['kind'] ?? 'actions';
+        return self::DEFINITIONS[$feature]['kind'] ?? 'none';
     }
 
     /**

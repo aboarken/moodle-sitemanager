@@ -22,7 +22,7 @@ use local_sitemanager\local\mcp\server;
  * The two HTTP endpoints: the REST API (api.php) and the MCP server (mcp.php).
  *
  * @package    local_sitemanager
- * @copyright  2026 Site Manager contributors
+ * @copyright  2026 Abo Arken
  * @license    https://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  */
 class endpoint {
@@ -67,7 +67,7 @@ class endpoint {
      */
     private static function anonymous(string $transport): caller {
         $c = new caller();
-        $c->ip = getremoteaddr('0.0.0.0');
+        $c->ip = caller::plain_ip(getremoteaddr('0.0.0.0'));
         $c->https = caller::request_is_https();
         $c->transport = $transport;
         return $c;

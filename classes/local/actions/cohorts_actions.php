@@ -25,7 +25,7 @@ use local_sitemanager\local\features;
  * Cohorts (site-wide groups of users) and their members. Limited to chosen cohorts.
  *
  * @package    local_sitemanager
- * @copyright  2026 Site Manager contributors
+ * @copyright  2026 Abo Arken
  * @license    https://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  */
 class cohorts_actions extends base {

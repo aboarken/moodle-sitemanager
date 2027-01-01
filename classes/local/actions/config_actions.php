@@ -32,7 +32,7 @@ use local_sitemanager\local\secret_mask;
  * programs…) are never read or changed.
  *
  * @package    local_sitemanager
- * @copyright  2026 Site Manager contributors
+ * @copyright  2026 Abo Arken
  * @license    https://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  */
 class config_actions extends base {
@@ -291,6 +291,10 @@ class config_actions extends base {
         secret_mask::reset();
         config_index::reset();
         $entry = config_index::find($name, $plugin);
+        // Whether a key or password changed is not told: "unchanged" would confirm a guess of the stored value.
+        if ($secret) {
+            return self::export($entry) + ['secrets_not_listed' => true];
+        }
         return self::export($entry) + ['changed' => $before !== $entry['setting']->get_setting()];
     }
 }

@@ -1,5 +1,58 @@
 # Changelog
 
+## 1.3.0 (2027-01-01)
+
+Least privilege, taken from Site Manager for Joomla 1.8.0 to 2.0.0: five ways to give a role less. The upgrade adds
+two columns and one small table; nothing to do by hand.
+
+Added:
+
+* **A switch for each role**, under the master switch. Every role is off until an administrator turns it on, for 1
+  hour, 4 hours, 1 day, 1 week or until turned off, and its time limit can be changed while it is on. A role that is
+  off gives nothing, whatever its permissions say; a user whose roles are all off is refused with `403 role_off`.
+  On this update the roles that have a permission stay on, once, so a connected assistant keeps working; on a new
+  install nothing is on. Turning on a role that holds a permission only a site administrator may give is for site
+  administrators, and sends an alert.
+* **Allowed actions.** Every permission can be limited to the actions that are ticked. An action that is not ticked is
+  refused with `403 action_not_allowed` and is not offered in the MCP tool list. The list shows only what the chosen
+  position allows, grouped by Read, Write and Modify, and a saved list never keeps an action its position refuses. A
+  permission limited to some actions reaches no further than the highest of them, for every other tool and for Undo.
+  Health check, Reports and Maintenance mode, which were limited to their tools with *Limited to*, use this list now
+  (the upgrade moves what was chosen).
+* **A time limit for each permission.** A permission can turn itself off after a time while the rest of the role stays
+  on; it stays off when the page is saved for something else, and `describe_site` shows when it ends (`on_until`).
+* **Unused permissions are pointed out** on the Permissions screen from the activity log: not used for 30 days (turn
+  it off) or only read (lower it to Read), each with one click.
+* **Revoke an approval** the assistant has not used yet (Approvals screen): its code is refused with
+  `403 approval_revoked`, and the revoke is in the log.
+* **A change is in the log before it starts**, as *Started, not finished*, with its backups tied to it; the line is
+  completed when the change ends. If the log cannot be written, nothing is changed (`500 log_failed`).
+* A table of refusal codes in the README, and *How permissions work* on the Permissions screen.
+
+Security:
+
+* A role that has Site Manager permissions is a protected role: the assistant cannot give it to an account, so it
+  cannot hand out more than it has itself.
+* Site settings: whether a key or password setting changed is no longer told (`secrets_not_listed`); "unchanged"
+  confirmed a guess of the stored value.
+* Your password is also needed to tick more actions or to take away or lengthen a time limit of a permission that needs
+  the password, and now for *Maintenance mode* too.
+* Privacy: a removal request keeps the activity log and the record of what was approved, rejected or revoked, without
+  the user, the user name and the IP address; requests that were never decided and the backups are deleted.
+* The IP allowlist recognises an IPv4 address that arrives in its IPv6 spelling (`::ffff:203.0.113.5`).
+
+Fixed:
+
+* **1.2.0 refused every request that named a text format** (`summaryformat`, `contentformat`, `introformat`…), also
+  the values it documents: the check compared Moodle's format constants, which are text, with a number.
+
+Changed:
+
+* The copyright holder in the file headers is Abo Arken (it read "Site Manager contributors"). The licence is
+  unchanged: GNU GPL version 3 or later.
+* A user whose only permissions have ended is refused with `403 role_not_allowed`; `403 role_off` is for a role that is
+  switched off.
+
 ## 1.2.0 (2026-12-26)
 
 Security release after a second audit, of 1.1.1 (four independent code reviews and attack tests on a live Moodle 4.5

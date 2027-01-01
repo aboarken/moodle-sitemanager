@@ -28,7 +28,7 @@ use local_sitemanager\local\permissions;
  * Tests of the catalog of actions, the REST routes and the permissions per role.
  *
  * @package    local_sitemanager
- * @copyright  2026 Site Manager contributors
+ * @copyright  2026 Abo Arken
  * @license    https://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  * @covers     \local_sitemanager\local\catalog
  * @covers     \local_sitemanager\local\permissions
@@ -86,6 +86,13 @@ final class catalog_test extends \advanced_testcase {
         $p->save(12, 'courses', features::WRITE, ['7'], features::APPROVAL_RISKY);
         $p->save(10, 'siteinfo', features::MODIFY, null, features::APPROVAL_RISKY);
 
+        // A role gives nothing until it is turned on.
+        $this->assertSame(features::OFF, $p->mode([10, 11], 'courses'));
+        $this->assertFalse($p->has_any([10, 11, 12]));
+        foreach ([10, 11, 12] as $roleid) {
+            $p->turn_role_on($roleid);
+        }
+
         $this->assertSame(features::MODIFY, $p->mode([10, 11], 'courses'));
         $this->assertSame(features::READ, $p->mode_for([10, 11], 'courses', '9'));
         $this->assertSame(features::MODIFY, $p->mode_for([10, 11], 'courses', ['1', '6']));
@@ -106,6 +113,10 @@ final class catalog_test extends \advanced_testcase {
     public function test_install_defaults(): void {
         $this->resetAfterTest();
         $p = new permissions();
+        // Nothing is on after installation: the administrators' two Read permissions count once their role is turned on.
+        $this->assertSame(features::OFF, $p->mode([permissions::ADMINS], 'siteinfo'));
+        $this->assertFalse($p->role_is_on(permissions::ADMINS));
+        $p->turn_role_on(permissions::ADMINS);
         $this->assertSame(features::READ, $p->mode([permissions::ADMINS], 'siteinfo'));
         $this->assertSame(features::OFF, $p->mode([permissions::ADMINS], 'database'));
         $this->assertSame(0, (int) get_config('local_sitemanager', 'masteron'));

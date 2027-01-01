@@ -20,7 +20,7 @@ namespace local_sitemanager\local;
  * Helpers of the admin screens: the password check, the AI assistant account and who has access.
  *
  * @package    local_sitemanager
- * @copyright  2026 Site Manager contributors
+ * @copyright  2026 Abo Arken
  * @license    https://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  */
 class admin_support {

@@ -18,7 +18,7 @@
  * Site Manager connect screen: set up the AI assistant's account and connect an AI client.
  *
  * @package    local_sitemanager
- * @copyright  2026 Site Manager contributors
+ * @copyright  2026 Abo Arken
  * @license    https://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  */
 

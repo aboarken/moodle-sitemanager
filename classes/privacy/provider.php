@@ -28,7 +28,7 @@ use core_privacy\local\request\writer;
  * Privacy provider of Site Manager: the activity log, backups and confirmation requests of a user.
  *
  * @package    local_sitemanager
- * @copyright  2026 Site Manager contributors
+ * @copyright  2026 Abo Arken
  * @license    https://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  */
 class provider implements
@@ -148,17 +148,37 @@ class provider implements
     }
 
     /**
+     * Take a person out of what Site Manager keeps. The activity log and the record of what was approved, rejected or
+     * revoked are an audit trail of changes to the site: they stay, without the user, the user name and the IP
+     * address. Requests that were never decided, and the backups made for Undo, are deleted.
+     *
+     * @param int[] $userids
+     */
+    private static function forget(array $userids): void {
+        global $DB;
+        if (!$userids) {
+            return;
+        }
+        [$in, $params] = $DB->get_in_or_equal($userids, SQL_PARAMS_NAMED);
+        $DB->execute("UPDATE {local_sitemanager_log} SET userid = 0, username = '', ip = '' WHERE userid $in", $params);
+        $DB->delete_records_select(
+            'local_sitemanager_confirm',
+            "userid $in AND status NOT IN ('approved', 'rejected', 'revoked', 'used')",
+            $params
+        );
+        $DB->execute("UPDATE {local_sitemanager_confirm} SET userid = 0 WHERE userid $in", $params);
+        $DB->delete_records_select('local_sitemanager_backup', "userid $in", $params);
+    }
+
+    /**
      * Delete the data of a user.
      *
      * @param approved_contextlist $contextlist
      */
     public static function delete_data_for_user(approved_contextlist $contextlist) {
-        global $DB;
         foreach ($contextlist->get_contexts() as $context) {
             if ($context instanceof \context_system) {
-                foreach (self::TABLES as $t) {
-                    $DB->delete_records($t, ['userid' => $contextlist->get_user()->id]);
-                }
+                self::forget([(int) $contextlist->get_user()->id]);
             }
         }
     }
@@ -169,17 +189,9 @@ class provider implements
      * @param approved_userlist $userlist
      */
     public static function delete_data_for_users(approved_userlist $userlist) {
-        global $DB;
         if (!$userlist->get_context() instanceof \context_system) {
             return;
         }
-        $ids = $userlist->get_userids();
-        if (!$ids) {
-            return;
-        }
-        [$in, $params] = $DB->get_in_or_equal($ids, SQL_PARAMS_NAMED);
-        foreach (self::TABLES as $t) {
-            $DB->delete_records_select($t, "userid $in", $params);
-        }
+        self::forget(array_map('intval', $userlist->get_userids()));
     }
 }

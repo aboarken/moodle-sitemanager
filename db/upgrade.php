@@ -18,7 +18,7 @@
  * Upgrade steps of Site Manager.
  *
  * @package    local_sitemanager
- * @copyright  2026 Site Manager contributors
+ * @copyright  2026 Abo Arken
  * @license    https://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  */
 
@@ -51,6 +51,59 @@ function xmldb_local_sitemanager_upgrade($oldversion) {
         $dbman->change_field_precision($table, $field);
 
         upgrade_plugin_savepoint(true, 2026122600, 'local', 'sitemanager');
+    }
+
+    if ($oldversion < 2027010100) {
+        // Least privilege: allowed actions and a time limit for each permission.
+        $table = new xmldb_table('local_sitemanager_perm');
+        $field = new xmldb_field('actions', XMLDB_TYPE_TEXT, null, null, null, null, null, 'items');
+        if (!$dbman->field_exists($table, $field)) {
+            $dbman->add_field($table, $field);
+        }
+        $field = new xmldb_field('timeuntil', XMLDB_TYPE_INTEGER, '10', null, XMLDB_NOTNULL, null, '0', 'actions');
+        if (!$dbman->field_exists($table, $field)) {
+            $dbman->add_field($table, $field);
+        }
+
+        // A switch for each role, under the master switch.
+        $table = new xmldb_table('local_sitemanager_role');
+        $table->add_field('id', XMLDB_TYPE_INTEGER, '10', null, XMLDB_NOTNULL, XMLDB_SEQUENCE, null);
+        $table->add_field('roleid', XMLDB_TYPE_INTEGER, '10', null, XMLDB_NOTNULL, null, null);
+        $table->add_field('enabled', XMLDB_TYPE_INTEGER, '1', null, XMLDB_NOTNULL, null, '0');
+        $table->add_field('timeuntil', XMLDB_TYPE_INTEGER, '10', null, XMLDB_NOTNULL, null, '0');
+        $table->add_field('timeon', XMLDB_TYPE_INTEGER, '10', null, XMLDB_NOTNULL, null, '0');
+        $table->add_field('usermodified', XMLDB_TYPE_INTEGER, '10', null, XMLDB_NOTNULL, null, '0');
+        $table->add_field('timemodified', XMLDB_TYPE_INTEGER, '10', null, XMLDB_NOTNULL, null, '0');
+        $table->add_key('primary', XMLDB_KEY_PRIMARY, ['id']);
+        $table->add_key('usermodified', XMLDB_KEY_FOREIGN, ['usermodified'], 'user', ['id']);
+        $table->add_index('roleid', XMLDB_INDEX_UNIQUE, ['roleid']);
+        if (!$dbman->table_exists($table)) {
+            $dbman->create_table($table);
+        }
+
+        // Once, on this update: the roles that have a permission stay on, so a connected assistant keeps working.
+        // From now on a role gives nothing until an administrator turns it on.
+        $now = time();
+        $roles = $DB->get_fieldset_sql('SELECT DISTINCT roleid FROM {local_sitemanager_perm} WHERE level > 0');
+        foreach ($roles as $roleid) {
+            if (!$DB->record_exists('local_sitemanager_role', ['roleid' => $roleid])) {
+                $DB->insert_record('local_sitemanager_role', (object) ['roleid' => $roleid, 'enabled' => 1, 'timeuntil' => 0,
+                    'timeon' => $now, 'usermodified' => 0, 'timemodified' => $now]);
+            }
+        }
+
+        // Health check, Reports and Maintenance mode were limited to their tools with "Limited to": that list is now
+        // the list of allowed actions, which every permission has.
+        foreach (['health', 'reports', 'maintenance'] as $feature) {
+            foreach ($DB->get_records('local_sitemanager_perm', ['feature' => $feature]) as $row) {
+                if ($row->items !== null && $row->items !== '') {
+                    $DB->update_record('local_sitemanager_perm', (object) ['id' => $row->id, 'actions' => $row->items,
+                        'items' => null]);
+                }
+            }
+        }
+
+        upgrade_plugin_savepoint(true, 2027010100, 'local', 'sitemanager');
     }
 
     return true;

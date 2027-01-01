@@ -27,7 +27,7 @@ use local_sitemanager\local\settings;
  * The Moodle code folder and the data folder are never reached directly.
  *
  * @package    local_sitemanager
- * @copyright  2026 Site Manager contributors
+ * @copyright  2026 Abo Arken
  * @license    https://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  */
 class files_actions extends base {
