@@ -25,7 +25,7 @@ use local_sitemanager\local\features;
  * Scheduled tasks: list, change the schedule, enable, disable, run at the next cron. Limited to chosen tasks.
  *
  * @package    local_sitemanager
- * @copyright  2026 Site Manager contributors
+ * @copyright  2026 Abo Arken
  * @license    https://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  */
 class tasks_actions extends base {

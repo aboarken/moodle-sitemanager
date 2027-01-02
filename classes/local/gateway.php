@@ -24,7 +24,7 @@ namespace local_sitemanager\local;
  * the items it is limited to), parameters, two-step confirmation. Every request is logged, refused ones too.
  *
  * @package    local_sitemanager
- * @copyright  2026 Site Manager contributors
+ * @copyright  2026 Abo Arken
  * @license    https://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  */
 class gateway {
@@ -46,6 +46,7 @@ class gateway {
     public function __construct() {
         $this->permissions = new permissions();
         $this->catalog = new catalog($this);
+        $this->permissions->set_catalog($this->catalog);
     }
 
     // Permission helpers.
@@ -248,8 +249,8 @@ class gateway {
                 return false;
             }
             if (
-                $def->feature !== 'system' && features::kind($def->feature) === 'actions'
-                    && !$this->allows_item($caller, $def->feature, $level, $def->name)
+                $def->feature !== 'system'
+                    && !$this->permissions->allows_action($caller->roles, $def->feature, $def->name, $level)
             ) {
                 return false;
             }
@@ -299,7 +300,8 @@ class gateway {
             throw api_exception::make(403, 'api_not_allowed');
         }
         if (!$this->permissions->has_any($caller->roles)) {
-            throw api_exception::make(403, 'role_not_allowed');
+            // A role that is switched off is told apart from having been given nothing.
+            throw api_exception::make(403, $this->permissions->has_configured($caller->roles) ? 'role_off' : 'role_not_allowed');
         }
         $this->count_request($caller);
     }
@@ -362,6 +364,17 @@ class gateway {
                         $caller->confirm,
                         $this->summary($def, $params, $caller)
                     );
+                }
+            }
+
+            // A change is in the log before it starts, as "started, not finished", and its backups are tied to that
+            // line from the start: a request that dies half way is not missing from the log. If the log cannot be
+            // written, nothing is changed.
+            if ($def->write && !$caller->dryrun) {
+                try {
+                    $caller->logid = $this->log($caller, $def, 'started', 0, '', $start);
+                } catch (\Throwable $e) {
+                    throw api_exception::make(500, 'log_failed');
                 }
             }
 
@@ -479,8 +492,9 @@ class gateway {
         if (!$this->allows($caller, $def->feature, $level)) {
             $this->refuse_permission($caller, $def->feature, $level);
         }
-        if (features::kind($def->feature) === 'actions') {
-            $this->require_item($caller, $def->feature, $level, $def->name);
+        // A permission limited to the actions that are ticked.
+        if (!$this->permissions->allows_action($caller->roles, $def->feature, $def->name, $level)) {
+            throw api_exception::make(403, 'action_not_allowed', $def->name, ['permission' => $def->feature]);
         }
         if ($def->available !== null && !($def->available)($caller)) {
             throw api_exception::make(404, 'unavailable');
@@ -663,7 +677,13 @@ class gateway {
         float $start,
         string $name = ''
     ): int {
+        $id = $caller->logid;
+        if ($id > 0 && $result !== 'started') {
+            // The line of this call exists already ("started"): complete it, once.
+            $caller->logid = 0;
+        }
         return activity_log::write([
+            'id' => $result === 'started' ? 0 : $id,
             'userid' => $caller->userid,
             'username' => $caller->username,
             'ip' => $caller->ip,

@@ -20,7 +20,7 @@ namespace local_sitemanager\local;
  * The activity log: every request, refused ones too. It cannot be changed through the API.
  *
  * @package    local_sitemanager
- * @copyright  2026 Site Manager contributors
+ * @copyright  2026 Abo Arken
  * @license    https://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  */
 class activity_log {
@@ -49,6 +49,13 @@ class activity_log {
             'durationms' => (int) ($data['durationms'] ?? 0),
             'timecreated' => time(),
         ];
+        // A change was written as "started" before it began: the same line is completed now.
+        if (!empty($data['id'])) {
+            $record->id = (int) $data['id'];
+            unset($record->timecreated);
+            $DB->update_record(self::TABLE, $record);
+            return $record->id;
+        }
         return (int) $DB->insert_record(self::TABLE, $record);
     }
 

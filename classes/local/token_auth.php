@@ -23,7 +23,7 @@ namespace local_sitemanager\local;
  * cannot call Moodle's own web service functions.
  *
  * @package    local_sitemanager
- * @copyright  2026 Site Manager contributors
+ * @copyright  2026 Abo Arken
  * @license    https://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  */
 class token_auth {

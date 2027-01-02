@@ -52,11 +52,11 @@ installation, and the whole API is off until the administrator turns on the mast
 * **HTTPS** for the API (Site Manager refuses plain HTTP requests)
 * For the *Command-line scripts* permission only: *Path to PHP CLI* set in *Site administration › Server › System paths*
 
-What was tested (the first row with version 1.2.0; the other rows with 1.1.1, whose tools 1.2.0 only makes stricter):
+What was tested (the first three rows with version 1.3.0; the PHP 8.5 and 8.6 row with 1.1.1):
 
 | | How it was tested |
 |---|---|
-| Moodle 4.5 (4.5.17+), PostgreSQL 16, PHP 8.3 | The 60 PHPUnit tests; the attack tests of the 1.2.0 audit; every tool through the MCP server and the REST API on a real site (a smoke test that creates, changes, undoes and deletes categories, courses, sections, activities, users, enrolments, groups, cohorts, role assignments, settings, plugin states, tasks, records and files); the admin screens and their forms; the default approval flow. |
+| Moodle 4.5 (4.5.17+), PostgreSQL 16, PHP 8.3 | The 75 PHPUnit tests; the attack tests of the 1.2.0 audit; every tool through the MCP server and the REST API on a real site (a smoke test that creates, changes, undoes and deletes categories, courses, sections, activities, users, enrolments, groups, cohorts, role assignments, settings, plugin states, tasks, records and files); the admin screens and their forms; the default approval flow. |
 | Moodle 5.0, PostgreSQL 16, PHP 8.3 | The same smoke test, and the admin screens with full developer debugging on. |
 | Moodle 5.3 (5.3.2+, the new `public/` folder layout), PostgreSQL 17, PHP 8.3 | The same smoke test (including the command-line scripts), and the admin screens with full developer debugging on: no notices, no warnings, no deprecations. |
 | Moodle 4.5 to 5.3 on PHP 8.1 to 8.4, PostgreSQL 17, MariaDB 11.4 and MySQL 8.4 | The GitHub workflow (`moodle-plugin-ci`): PHP lint, code checker, PHPDoc, validation, upgrade savepoints, PHPUnit, in 10 combinations that cover every Moodle version with its lowest and highest PHP and the three database families. |
@@ -100,7 +100,8 @@ It installs:
    assistant account**. It creates the role *AI Assistant* and the user `ai`, gives the role the capability to use Site
    Manager, makes `ai` an authorised user of the *Site Manager* service, and shows its token once.
 2. **Choose what the AI may do**: *Site Manager › Permissions*, choose the role *AI Assistant* and set its permissions.
-   Everything starts *Off*.
+   Everything starts *Off*. Then **turn the role on** there, for a time or until you turn it off: a role gives nothing
+   until you do.
 3. **Turn on the master switch** on the Dashboard, with a time limit (1 hour, 4 hours, 1 day, 1 week or until you turn
    it off).
 4. **Connect your AI client** with the address and the token from the *Connect* screen.
@@ -113,6 +114,36 @@ one, then set each permission to **Off / Read / Write / Modify**. Each permissio
 Critical) and a short description. For each permission you also choose what it is *Limited to* and, from *Write* up,
 which changes need *Approval*. *Check what a user can reach*, under the list, shows for any username what their roles
 add up to and whether the account can connect.
+
+### Least privilege
+
+Five ways to give a role less, all on the *Permissions* screen:
+
+* **A switch for each role, under the master switch.** Every role is **off until you turn it on**, for 1 hour, 4 hours,
+  1 day, 1 week or until you turn it off; you can change the time limit while it is on. A role that is off gives its
+  members nothing, whatever its permissions say, and the permissions are kept for the next time. Setting permissions
+  does not turn a role on. So you can leave *Site administrators* off and turn on only the assistant's role. A user
+  whose roles are all off is refused with `403 role_off`. (On the update to 1.3.0 the roles that had a permission stay
+  on, once, so a connected assistant keeps working; on a new install nothing is on.)
+* **Allowed actions.** A permission can be limited to the actions you tick, for example list and read courses but not
+  create or update them. The list shows only what the chosen position allows, grouped: *Read* lists the read actions,
+  *Write* adds the ones that change, *Modify* the ones that delete. An action that is not ticked is refused with
+  `403 action_not_allowed` and is not offered to the assistant in the MCP tool list. A permission limited to some
+  actions reaches no further than the highest of them: with only read actions ticked it counts as *Read* for every
+  other tool and for Undo too.
+* **A time limit for each permission.** A permission can turn itself off after 1 hour, 4 hours, 1 day or 1 week while
+  the rest of the role stays on. It then shows as *Off* with the time it ended, and stays off when the page is saved
+  for something else: turning it on again is a new decision (choose its time limit again, with your password where
+  the permission needs one). `describe_site` tells the assistant when a permission ends (`on_until`).
+* **Unused permissions are pointed out.** From the activity log, the screen marks a permission that was not used for
+  30 days (*Turn it off*) or was only read (*Lower it to Read*), each with one click. It only ever lowers. Use is
+  counted from the later of the time the permission was last widened and the time the role was turned on; a dry run
+  counts as use; nothing is marked when the log is kept for less than 30 days.
+* **A warning for the roles nearly everyone has** (*Authenticated user*, *Guest*, the front page and visitor roles)
+  when one of them has a permission, and a stronger one when it is also on.
+
+A High or Critical permission that is off starts at "only what I tick" with nothing ticked, so everything is never
+given by accident.
 
 | Position | What it allows |
 |---|---|
@@ -135,9 +166,9 @@ add up to and whether the account can connect.
 | # | Permission | Risk | Highest | Limited to | What the limit does |
 |---|---|---|---|---|---|
 | 1 | Site information | Low | Read | Sections (summary, PHP, database, plugins, storage, cron) | Only the chosen sections are returned |
-| 2 | Health check | Low | Read | Its tools | Only the chosen tools are listed and usable |
+| 2 | Health check | Low | Read | | (use *Allowed actions*) |
 | 3 | Cache | Low | Write | Caches (all, theme, lang, js, templates, courses, MUC, filters) | Only the chosen caches are purged |
-| 4 | Reports | Medium | Read | Its tools | Standard log, configuration changes, activity counts |
+| 4 | Reports | Medium | Read | | Standard log, configuration changes, activity counts (use *Allowed actions*) |
 | 5 | Course categories | Medium | Modify | Categories | Only the chosen categories and their subcategories; a new top-level category needs *All* |
 | 6 | Courses | Medium | Modify | Categories | Only courses in the chosen categories (subcategories included); moving a course needs the new category too |
 | 7 | Course content | Medium | Modify | Categories | Sections and activities of those courses |
@@ -149,17 +180,45 @@ add up to and whether the account can connect.
 | 13 | Role assignments | High | Modify | Roles | Only the chosen roles are given or taken |
 | 14 | Site settings | High | Write | Settings pages | Only settings of the chosen pages of Site administration |
 | 15 | Plugins | High | Modify | Plugin types | Only plugins of the chosen types |
-| 16 | Maintenance mode | High | Write | Its tools | |
+| 16 | Maintenance mode | High | Write | | (use *Allowed actions*) |
 | 17 | Database | **Critical** | Modify | Tables | Only the chosen tables (protected tables never) |
 | 18 | Command-line scripts | **Critical** | Write | Scripts | Only the chosen scripts |
 
 An item outside the list answers `403 outside_permission`; an item that is *Read* for every role of the user answers
 `403 item_read_only` to a write, and *Write* only answers `403 item_no_delete` to a delete.
 
-After installation only **site administrators** have permissions: *Site information* and *Health check* on *Read*.
+After installation only **site administrators** have permissions (*Site information* and *Health check* on *Read*),
+and their role is off like every other: nothing is on until you turn it on.
 
-**Your password is needed** (a site administrator's) to turn on, raise or widen *Users*, *Role assignments*, *Site
-settings*, *Plugins*, *Database* and *Command-line scripts*, and to choose *No approval* for a permission.
+**Your password is needed** (a site administrator's) for *Users*, *Role assignments*, *Site settings*, *Plugins*,
+*Maintenance mode*, *Database* and *Command-line scripts*: to turn one on or raise it, to choose more items or tick more
+actions, and to take away or lengthen its time limit. It is also needed to choose *No approval* for any permission.
+Turning on a role that holds one of these permissions is for site administrators only, and sends an alert.
+
+### Refusal codes
+
+What the assistant (or your script) gets when a request is refused, before any action runs or by the permission:
+
+| Code | Status | Meaning |
+|---|---|---|
+| `emergency_stop` | 403 | The emergency stop is in force. |
+| `api_off` | 403 | The master switch is off, or its time ran out. |
+| `https_required`, `ip_not_allowed` | 403 | Plain HTTP, or an address outside the allowlist. |
+| `token_missing`, `token_invalid`, `token_expired` … | 401 | No valid token of the *Site Manager* service. |
+| `api_not_allowed` | 403 | The account lacks the capability `local/sitemanager:use`. |
+| `role_off` | 403 | The user's roles have permissions, but every one of those roles is switched off. |
+| `role_not_allowed` | 403 | None of the user's roles has a permission that is on (none given, or their time is over). |
+| `rate_limited` | 429 | Too many requests a minute. |
+| `feature_off` | 403 | The permission is off for the user (or its time is over). |
+| `feature_read_only` | 403 | The permission is on *Read*; the request changes something. |
+| `feature_no_delete` | 403 | The permission is on *Write*; the request deletes. |
+| `action_not_allowed` | 403 | The action is not among the permission's allowed actions. |
+| `outside_permission`, `item_read_only`, `item_no_delete` | 403 | The item is outside what the permission is limited to. |
+| `protected_user`, `protected_role`, `protected_setting`, `protected_table`, `protected_plugin` | 403 | Something no permission reaches. |
+| `approval_required` / `confirmation_required` | 202 / 409 | The change waits for approval, or for its confirmation code. |
+| `approval_pending`, `approval_rejected`, `approval_revoked` | 409 / 403 | The request still waits, was rejected, or its approval was taken back. |
+| `confirm_invalid`, `confirm_expired`, `confirm_used`, `confirm_changed` | 403 / 409 | The code does not fit this request, is too old, was used, or the request would do something else by now. |
+| `log_failed` | 500 | The activity log could not be written, so nothing was changed. |
 
 **What no permission allows.** Whatever is turned on, the assistant cannot:
 
@@ -209,6 +268,9 @@ Always on, cannot be turned off (details in [SECURITY.md](SECURITY.md)):
   appears. Password settings show only *(set)* or *(not set)*.
 * **Super users only** in the admin: the changes that need the password, setting up the assistant's account, approving
   requests and Undo from the *Activity log*. The password check locks for 15 minutes after 5 wrong tries.
+* **A change is in the log before it starts**, as *Started, not finished*, and its backups are tied to that line from
+  the start; the line is completed when the change ends. A request that dies half way (time limit, memory) is not
+  missing from the log. If the log cannot be written, nothing is changed.
 * **Two-step confirmation** for risky changes: deleting a course, category, section, activity, user or cohort,
   disabling a plugin, turning maintenance mode on, uninstalling a plugin, everything the Database and Command-line
   scripts permissions change. By default an administrator approves each request in *Approvals*; in the settings you can
@@ -233,7 +295,9 @@ gets the strictest choice of the roles that give the permission. Undoing a chang
 it undoes. Reading never needs approval.
 
 By default (*Approval in the Moodle administration*) the first request answers `202` with a code: an administrator
-approves or rejects it in *Site Manager › Approvals*, and the code only works after approval. With *Confirmation code
+approves or rejects it in *Site Manager › Approvals*, and the code only works after approval. An approval the assistant
+has not used yet can be **revoked** there: its code is then refused with `403 approval_revoked`, and the revoke is in the
+log (a request that was already applied is undone in the *Activity log* instead). With *Confirmation code
 (5 minutes)*, the first request answers `409` with the code, and the assistant repeats the request with it:
 
 ```bash

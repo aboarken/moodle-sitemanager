@@ -27,7 +27,7 @@ use local_sitemanager\local\gateway;
  * is checked. Limited to chosen scripts. Every run needs approval.
  *
  * @package    local_sitemanager
- * @copyright  2026 Site Manager contributors
+ * @copyright  2026 Abo Arken
  * @license    https://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  */
 class cli_actions extends base {

@@ -26,7 +26,7 @@ use local_sitemanager\local\gateway;
  * Base of the action providers: one provider per permission. Each action is a REST endpoint and an MCP tool.
  *
  * @package    local_sitemanager
- * @copyright  2026 Site Manager contributors
+ * @copyright  2026 Abo Arken
  * @license    https://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  */
 abstract class base {

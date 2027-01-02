@@ -25,7 +25,7 @@ namespace local_sitemanager\local;
  * A code is bound to the user, the action and the exact parameters, and works once.
  *
  * @package    local_sitemanager
- * @copyright  2026 Site Manager contributors
+ * @copyright  2026 Abo Arken
  * @license    https://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  */
 class confirmations {
@@ -179,6 +179,8 @@ class confirmations {
                 throw api_exception::make(409, 'approval_pending', null, ['request_id' => (int) $row->id]);
             case 'rejected':
                 throw api_exception::make(403, 'approval_rejected', null, ['request_id' => (int) $row->id]);
+            case 'revoked':
+                throw api_exception::make(403, 'approval_revoked', null, ['request_id' => (int) $row->id]);
             case 'expired':
                 throw api_exception::make(403, 'confirm_expired');
             default:
@@ -246,6 +248,26 @@ class confirmations {
             'timeexpires' => $approve ? time() + settings::confirmation_ttl() : (int) $row->timeexpires,
         ]);
         return true;
+    }
+
+    /**
+     * An administrator takes back an approval the assistant has not used yet: its code is refused from now on.
+     * A request that was already applied cannot be revoked (undo it in the activity log).
+     *
+     * @param int $id
+     * @param int $adminid
+     * @return bool Whether it was approved and not used
+     */
+    public static function revoke(int $id, int $adminid): bool {
+        global $DB;
+        // One statement, so a request that is being used at this moment is either used or revoked, never both.
+        $DB->execute(
+            "UPDATE {" . self::TABLE . "} SET status = 'revoked', decidedby = :admin, timedecided = :now
+              WHERE id = :id AND status = 'approved' AND mode = :mode",
+            ['admin' => $adminid, 'now' => time(), 'id' => $id, 'mode' => settings::MODE_ADMIN]
+        );
+        return $DB->get_field(self::TABLE, 'status', ['id' => $id]) === 'revoked'
+            && (int) $DB->get_field(self::TABLE, 'decidedby', ['id' => $id]) === $adminid;
     }
 
     /**

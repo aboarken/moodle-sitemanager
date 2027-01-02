@@ -29,7 +29,7 @@ use local_sitemanager\local\secret_mask;
  * that hold passwords or keys are masked. Every change needs approval and is backed up.
  *
  * @package    local_sitemanager
- * @copyright  2026 Site Manager contributors
+ * @copyright  2026 Abo Arken
  * @license    https://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  */
 class database_actions extends base {

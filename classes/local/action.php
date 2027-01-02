@@ -20,7 +20,7 @@ namespace local_sitemanager\local;
  * One action of the API. It is a REST endpoint and an MCP tool at the same time.
  *
  * @package    local_sitemanager
- * @copyright  2026 Site Manager contributors
+ * @copyright  2026 Abo Arken
  * @license    https://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  */
 final class action {

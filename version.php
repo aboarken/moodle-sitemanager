@@ -18,15 +18,15 @@
  * Version information for Site Manager.
  *
  * @package    local_sitemanager
- * @copyright  2026 Site Manager contributors
+ * @copyright  2026 Abo Arken
  * @license    https://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  */
 
 defined('MOODLE_INTERNAL') || die();
 
 $plugin->component = 'local_sitemanager';
-$plugin->version   = 2026122600;
-$plugin->release   = '1.2.0';
+$plugin->version   = 2027010100;
+$plugin->release   = '1.3.0';
 $plugin->requires  = 2024100700; // Moodle 4.5.
 $plugin->supported = [405, 503];
 $plugin->maturity  = MATURITY_STABLE;

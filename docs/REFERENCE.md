@@ -111,7 +111,7 @@ curl "$SM/siteinfo" -H "Authorization: Bearer $TOKEN"
 
 ## Health check
 
-Moodle's status, security and performance checks; failing tasks. Risk: **low**. Highest position: **read**. Limited to: actions.
+Moodle's status, security and performance checks; failing tasks. Risk: **low**. Highest position: **read**. Limited to: none.
 
 ### `health_checks`
 
@@ -170,7 +170,7 @@ curl -X POST "$SM/cache/purge" -H "Authorization: Bearer $TOKEN"
 
 ## Reports
 
-Moodle's standard log, configuration changes and activity counts. Risk: **medium**. Highest position: **read**. Limited to: actions.
+Moodle's standard log, configuration changes and activity counts. Risk: **medium**. Highest position: **read**. Limited to: none.
 
 ### `reports_logs`
 
@@ -1323,7 +1323,7 @@ curl -X DELETE "$SM/plugins/{component}" -H "Authorization: Bearer $TOKEN"
 
 ## Maintenance mode
 
-Turn maintenance mode on and off. Risk: **high**. Highest position: **write**. Limited to: actions.
+Turn maintenance mode on and off. Risk: **high**. Highest position: **write**. Limited to: none.
 
 ### `maintenance_status`
 

@@ -27,7 +27,7 @@ use local_sitemanager\local\protected_list;
  * changed; protected roles (manager and roles with site-wide powers) can never be given or taken.
  *
  * @package    local_sitemanager
- * @copyright  2026 Site Manager contributors
+ * @copyright  2026 Abo Arken
  * @license    https://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  */
 class roles_actions extends base {

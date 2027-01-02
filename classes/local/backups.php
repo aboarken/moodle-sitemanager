@@ -23,7 +23,7 @@ namespace local_sitemanager\local;
  * record was created by the change. Undoing a log line puts every backup of that line back, newest first.
  *
  * @package    local_sitemanager
- * @copyright  2026 Site Manager contributors
+ * @copyright  2026 Abo Arken
  * @license    https://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  */
 class backups {
@@ -115,7 +115,7 @@ class backups {
     ): int {
         global $DB;
         $id = (int) $DB->insert_record(self::TABLE, (object) [
-            'logid' => 0,
+            'logid' => $caller->logid,
             'userid' => $caller->userid,
             'kind' => $kind,
             'tablename' => $table,
@@ -143,7 +143,8 @@ class backups {
         }
         [$in, $params] = $DB->get_in_or_equal($ids, SQL_PARAMS_NAMED);
         // Note which columns the change touched, so that an undo puts back those and leaves alone what others changed since.
-        foreach ($DB->get_records_select(self::TABLE, "id $in AND kind = 'record' AND logid = 0", $params) as $b) {
+        // (A backup carries its log line from the start; the note is made once, here, when the change is complete.)
+        foreach ($DB->get_records_select(self::TABLE, "id $in AND kind = 'record'", $params) as $b) {
             $old = (array) json_decode((string) $b->data, true);
             $now = $DB->get_record($b->tablename, ['id' => $b->recordid]);
             if (!$old || !$now || array_key_exists(self::CHANGED, $old)) {

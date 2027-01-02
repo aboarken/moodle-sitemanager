@@ -37,7 +37,7 @@ require_once(__DIR__ . '/generator_trait.php');
  * Tests of the fixes of the 1.2.0 security audit.
  *
  * @package    local_sitemanager
- * @copyright  2026 Site Manager contributors
+ * @copyright  2026 Abo Arken
  * @license    https://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  * @covers     \local_sitemanager\local\backups
  * @covers     \local_sitemanager\local\confirmations

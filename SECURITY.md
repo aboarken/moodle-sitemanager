@@ -18,14 +18,28 @@ Please open a private security advisory on GitHub (*Security › Report a vulner
 5. **Token**: a permanent token of the *Site Manager* external service, of a user who is an authorised user of the
    service, not suspended, deleted, unconfirmed or `nologin`. The token's expiry date is honoured.
 6. **Capability** `local/sitemanager:use` in the system context (`403 api_not_allowed`).
-7. **Roles**: at least one of the user's roles must have a permission on (`403 role_not_allowed`).
+7. **Roles**: every role has its own switch and is off until an administrator turns it on, for a time or until turned
+   off. At least one of the user's roles must be on and have a permission that is on (`403 role_off` when the roles
+   with permissions are all switched off, `403 role_not_allowed` when nothing was given or its time is over).
 8. **Rate limit** per user.
-9. **Permission** of the action: its position (Off, Read, Write, Modify) and the items it is limited to, checked again
-   for every item the action touches (a course's category, a new category when moving, a role, a setting's page…).
+9. **Permission** of the action: its position (Off, Read, Write, Modify), its time limit, the actions it is limited to
+   (`403 action_not_allowed`) and the items it is limited to, checked again for every item the action touches (a
+   course's category, a new category when moving, a role, a setting's page…). A permission limited to some actions
+   counts, for every other tool, as no more than the highest of them.
 10. **Parameters**: unknown parameters are refused; types and choices are checked.
 11. **Protected list**: users, roles, settings, tables, plugins and file types that no permission reaches.
 12. **Two-step confirmation** or approval.
-13. **Backup** of what the change touches, the change itself, masking of secrets in the answer, and the **log line**.
+13. The **log line** of a change, written before it starts (*Started, not finished*); then the **backup** of what the
+    change touches, the change itself, masking of secrets in the answer, and the completed log line.
+
+## Least privilege
+
+* Leave the role *Site administrators* off, and turn on only the role the assistant uses, with a time limit.
+* Tick only the actions the assistant needs, and give permissions you need for one job a time limit.
+* A role that has Site Manager permissions cannot be given to an account through Site Manager: the assistant could
+  otherwise hand out more than it has itself (other limits, other actions, no time limit).
+* After 30 days the *Permissions* screen points out what was never used or only read; lower it.
+* An approval the assistant has not used yet can be revoked on the *Approvals* screen.
 
 ## What each permission allows
 

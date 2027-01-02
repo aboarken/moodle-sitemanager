@@ -20,7 +20,7 @@ namespace local_sitemanager\local;
  * The settings of Site Manager (Site administration > Plugins > Local plugins > Site Manager > Settings).
  *
  * @package    local_sitemanager
- * @copyright  2026 Site Manager contributors
+ * @copyright  2026 Abo Arken
  * @license    https://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  */
 class settings {

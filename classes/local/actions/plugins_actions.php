@@ -26,7 +26,7 @@ use local_sitemanager\local\protected_list;
  * Sign-in methods, MFA factors, web service protocols and Site Manager itself can never be changed.
  *
  * @package    local_sitemanager
- * @copyright  2026 Site Manager contributors
+ * @copyright  2026 Abo Arken
  * @license    https://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  */
 class plugins_actions extends base {
